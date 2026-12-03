@@ -4,11 +4,29 @@ title: Python core: values, control flow, functions, collections
 minutes: 60
 ---
 
+> [!goal]
+> You can read and write everyday Python confidently: names and objects, the built-in types, loops and conditions, functions, the four collections, exceptions and files, and you can explain why `b = a` does not copy a list.
+
 Python runs your file top to bottom, one statement at a time. Every value is an object, and every variable is a name attached to an object. Most confusing bugs in Python disappear once that sentence is clear, so this lesson starts there.
 
 ## Names and objects
 
 Assignment never copies. It attaches a name to an object.
+
+> [!analogy]
+> Think of objects as boxes in a warehouse and names as sticky labels. `a = [1, 2]` builds a box and sticks the label `a` on it. `b = a` sticks a second label on **the same box**; it does not build a new one. Change the contents through either label and both see it.
+
+```diagram
+title: Two names, one list: b = a does not copy
+a [hot]: A name. It holds no data itself, only a reference to an object.
+b [hot]: A second name attached to the same object by b = a.
+c: A name attached to a different object, made by c = list(a) or a.copy().
+list object: The one list both a and b refer to. a.append(4) changes it, so b sees the change too.
+copy: A separate list with the same items. Changing it does not affect the original.
+a -> list object: refers to
+b -> list object: refers to
+c -> copy: refers to
+```
 
 ```python run
 a = [1, 2, 3]
@@ -161,6 +179,20 @@ print(queue.popleft(), queue.pop(), queue)
 
 A function packages a computation behind a name. Keep each one small, with one job and a clear return value.
 
+````steps
+title: What Python does when you call total = add(2, 3)
+### Evaluate the arguments
+Python first works out the values of `2` and `3`. If an argument were an expression such as `x + 1`, it would be computed now, before the function starts.
+### Create a new local scope
+A fresh, empty namespace is made for this call. The parameters `a` and `b` are bound to the argument objects inside it. Names inside the function cannot clash with names outside.
+### Run the body
+The statements in the function run top to bottom. Names the function cannot find locally are looked up in the enclosing function, then the module, then built-ins (the LEGB rule).
+### Return a value
+`return a + b` hands the object `5` back to the caller and throws the local scope away. A function without `return` gives back `None`.
+### Bind the result
+Back in the caller, the name `total` is attached to the returned object.
+````
+
 ```python run
 def average(values, ignore_zero=False):
     """Return the mean of values, optionally skipping zeros."""
@@ -225,6 +257,9 @@ print(max(parts, key=lambda p: len(p[0])))
 
 ## Errors and exceptions
 
+
+> [!plain]
+> An exception is Python saying "I cannot continue this line". It travels up through the functions that called each other until some `try`/`except` catches it. If nothing catches it, the program stops and prints the traceback, which you read **from the bottom up**: the last line says what went wrong, the lines above it say where.
 ```python run
 def parse_reading(text):
     try:
@@ -305,6 +340,22 @@ for line in log.splitlines():
 for station, values in cycles.items():
     ng = status_count[(station, "NG")]
     print(f"{station:6} avg cycle {sum(values) / len(values):5.1f}s  NG rate {ng / len(values):.0%}")
+```
+
+> [!trend]
+> **Python 3.14** (October 2025) made the **free-threaded build** officially supported: an interpreter without the global interpreter lock, so threads can run Python code on several CPU cores at once ([what's new in 3.14](https://docs.python.org/3/whatsnew/3.14.html)). It is still a separate download (for example `python3.14t`) and is somewhat slower for single-threaded code. Day-to-day tooling has also changed: **uv** installs Python and packages and manages virtual environments, **Ruff** lints and formats, and **ty** is a new, very fast type checker still in beta ([ty](https://astral.sh/blog/ty)). Everything in this lesson works the same on any recent Python 3.
+
+```cards
+Q: After `a = [1, 2]; b = a; b.append(3)`, what is `a`?
+A: `[1, 2, 3]`. `a` and `b` are two names for the same list.
+Q: Which collection would you use to check quickly whether you have already seen an item?
+A: A `set`. Membership checks take constant time on average; in a list they scan every item.
+Q: What does a function return if it has no `return` statement?
+A: `None`.
+Q: Which line of a traceback do you read first?
+A: The last one. It names the exception and the message; the lines above show the call path.
+Q: Why is `def f(items=[])` a classic bug?
+A: The default list is created once, when the function is defined, and shared by every call. Use `items=None` and create the list inside.
 ```
 
 ## Check yourself

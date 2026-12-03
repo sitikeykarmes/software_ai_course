@@ -145,17 +145,20 @@
     d.edges.forEach(function (e) {
       e.lane = null;
       if (e.back || e.from === e.to || e.to.layer - e.from.layer < 2) return;
-      var lane = horiz ? Infinity : -Infinity;
+      var lo = Infinity, hi = -Infinity;   // the band the boxes in between occupy, across the flow
       for (var q = e.from.layer + 1; q < e.to.layer; q++) layers[q].forEach(function (n) {
-        lane = horiz ? Math.min(lane, n.y - 18) : Math.max(lane, n.x + n.w + 18);
+        lo = Math.min(lo, horiz ? n.y : n.x); hi = Math.max(hi, horiz ? n.y + n.h : n.x + n.w);
       });
+      var mid = horiz ? (e.from.y + e.from.h / 2 + e.to.y + e.to.h / 2) / 2 : (e.from.x + e.from.w / 2 + e.to.x + e.to.w / 2) / 2;
+      var lane = (mid - lo < hi - mid) ? lo - 18 : hi + 18;   // go round the nearer side
       e.lane = lane;
-      if (horiz) shift = Math.max(shift, 16 - lane); else W = Math.max(W, lane + 24);
+      shift = Math.max(shift, 16 - lane);
+      if (horiz) H = Math.max(H, lane + 24); else W = Math.max(W, lane + 24);
     });
-    if (horiz && shift > 0) {
-      N.forEach(function (n) { n.y += shift; });
+    if (shift > 0) {
+      N.forEach(function (n) { if (horiz) n.y += shift; else n.x += shift; });
       d.edges.forEach(function (e) { if (e.lane !== null) e.lane += shift; });
-      H += shift;
+      if (horiz) H += shift; else W += shift;
     }
     d.edges.forEach(function (e) { if (e.lane !== null) e.lane = Math.round(e.lane); });
     return { W: Math.ceil(W), H: Math.ceil(H), horiz: horiz };
