@@ -4,6 +4,9 @@ title: Worked designs 1: URL shortener, rate limiter, key-value store, notificat
 minutes: 80
 ---
 
+> [!goal]
+> You can design five classic systems end to end, URL shortener, rate limiter, key-value store, notifications and job scheduler, and reuse their core tricks (ID generation, atomic counters, quorums, fan-out by channel, leases) elsewhere.
+
 Each design below follows the six steps from [the method lesson](#sd-method): requirements, estimates, API, data model, high-level design, deep dives. Read one, close the page, and reproduce it on paper before reading the next.
 
 ## 1. URL shortener (bit.ly)
@@ -35,13 +38,24 @@ Access is always by `short_code`. A key-value store (DynamoDB, Cassandra) or sha
 
 ### High-level design
 
-```
-            +--------- write path ----------+
-client -> LB -> app servers -> ID generator -> database (primary + replicas)
-                    |
-                    +--> Redis cache (code -> long_url)  <- read path checks here first
-                    |
-                    +--> Kafka "clicks" topic -> analytics store
+```diagram
+title: URL shortener
+flow: right
+Client [user]: Creates short links and follows them.
+LB: Load balancer in front of stateless app servers.
+App [hot]: POST /urls creates a code; GET /code redirects with 301 or 302.
+ID generator: Hands out unique numbers, encoded in base62 as the short code.
+Cache [queue]: Redis, code to long URL. Most redirects end here.
+DB [db]: Primary plus replicas, code to long URL and owner.
+Clicks [queue]: Kafka topic of click events.
+Analytics [db]: Columnar store for click counts.
+Client -> LB: request
+LB -> App: route
+App -> ID generator: write path, next ID
+App -> DB: save mapping
+App -> Cache: read path, check first
+App --> Clicks: log the click
+Clicks --> Analytics: aggregate
 ```
 
 ### Deep dive: generating the short code
@@ -258,16 +272,24 @@ Two clients update the same key on different sides of a partition. With **last w
 
 ### High-level design
 
-```
-services --> Notification API --> validate, dedupe, preferences, template
-                                         |
-                              Kafka topics per priority
-                         /          |           \
-                  push workers   SMS workers   email workers
-                       |             |              |
-                    APNs/FCM     SMS gateway    email provider (SES, SendGrid)
-                       \             |              /
-                        delivery status events --> status store + analytics
+```diagram
+title: Notification system
+flow: right
+Services [user]: Any internal service that wants to notify a user.
+Notification API [hot]: Validates, removes duplicates, applies user preferences and templates.
+Kafka [queue]: One topic per priority, so a marketing blast never delays a password reset.
+Push workers: Send through APNs and FCM.
+SMS workers: Send through an SMS gateway.
+Email workers: Send through an email provider such as SES.
+Status store [db]: Delivery status events, for retries and analytics.
+Services -> Notification API: send
+Notification API -> Kafka: enqueue
+Kafka --> Push workers: consume
+Kafka --> SMS workers: consume
+Kafka --> Email workers: consume
+Push workers --> Status store: delivered or failed
+SMS workers --> Status store: status
+Email workers --> Status store: status
 ```
 
 ### Deep dives
@@ -325,6 +347,22 @@ RETURNING id;
 - **Clock skew**: schedulers use the database's clock, not their own.
 
 Real systems: Airflow, Celery beat, Kubernetes CronJobs, AWS EventBridge Scheduler, Temporal.
+
+> [!trend]
+> Base62 codes from a counter remain the textbook shortener answer, but real designs now add abuse checks (malware and phishing scanning on create) as a first-class requirement. For schedulers, cloud services (EventBridge Scheduler, Cloud Tasks) and durable workflow engines cover most needs, so interviews focus on the hard parts: exactly-once firing via leases and idempotent jobs.
+
+```cards
+Q: How to generate short codes without collisions?
+A: A unique counter (ranges handed out per server) encoded in base62; 7 characters give 62⁷ ≈ 3.5 trillion codes.
+Q: 301 or 302 for redirects, if you want click analytics?
+A: 302: a 301 is cached by browsers, so later clicks never reach you.
+Q: Why must a distributed rate limiter's check-and-increment be atomic?
+A: Otherwise two servers read the same count and both let a request through. Use a Redis Lua script or INCR.
+Q: Dynamo-style store: how are conflicts detected?
+A: Version vectors (vector clocks); concurrent versions are kept and resolved by the client or last-write-wins.
+Q: How does a job scheduler avoid running a job twice when a worker dies?
+A: A lease with a timeout plus idempotent jobs; an expired lease lets another worker take over.
+```
 
 ## Check yourself
 

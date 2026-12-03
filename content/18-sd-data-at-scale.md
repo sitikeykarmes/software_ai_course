@@ -4,6 +4,9 @@ title: Data at scale: replication, sharding, CAP and consensus
 minutes: 65
 ---
 
+> [!goal]
+> You can explain replication, sharding, quorums and the CAP trade-off in plain words, pick a shard key, and say what breaks (stale reads, cross-shard queries, split brain) and how real systems cope.
+
 Application servers are easy to scale because they hold no data. Databases are hard because they do. This lesson covers the ideas every distributed data system is built on: copying data (replication), splitting data (partitioning), and the guarantees you can and cannot have when machines and networks fail.
 
 ## Replication
@@ -13,6 +16,19 @@ Replication keeps copies of the same data on several machines. It gives you thre
 ### Single leader (primary and replicas)
 
 All writes go to one node, the **leader**. It records each change in a log and streams it to **followers**, which apply the changes in the same order. Reads can go to any node.
+
+```diagram
+title: Single-leader replication
+flow: right
+App [hot]: Sends writes to the primary, most reads to replicas.
+Primary [db]: The only node that accepts writes. Streams its change log to replicas.
+Replica 1 [db]: Applies the log a few milliseconds (sometimes seconds) behind.
+Replica 2 [db]: Same. Can be promoted if the primary dies.
+App -> Primary: writes
+Primary --> Replica 1: change log | Asynchronous: the write is acknowledged before replicas have it, so a fresh read from a replica can be stale.
+Primary --> Replica 2: change log
+App -> Replica 1: reads
+```
 
 - **Synchronous** replication: the leader waits for a follower to confirm before telling the client the write succeeded. No data loss if the leader dies; every write is slower; a slow follower stalls writes.
 - **Asynchronous** replication: the leader confirms immediately and followers catch up. Fast; a leader crash can lose the last few writes.
@@ -68,6 +84,9 @@ When the leader dies, a follower is promoted. The hard parts: deciding the leade
 ## Quorums
 
 With N copies of each item, a write must be acknowledged by W nodes and a read asks R nodes. If **R + W > N**, every read set overlaps every write set in at least one node, so a read always sees the latest acknowledged write.
+
+> [!analogy]
+> Five friends keep copies of the group's plans. If every change must reach at least 3 (W = 3), and you always ask at least 3 before trusting an answer (R = 3), then the people you ask always include someone who heard the latest change, because 3 + 3 > 5.
 
 ```python run
 import random
@@ -146,6 +165,9 @@ Because of all this, exhaust the alternatives first: indexes, caching, read repl
 
 In a distributed data store, when the network splits and some nodes cannot reach others (a **partition**), you must choose:
 
+> [!plain]
+> During a **network partition**, a distributed database must choose: refuse some requests until the nodes can talk again (**consistency**), or keep answering and risk returning stale data (**availability**). When there is no partition, the everyday trade-off is between consistency and **latency** (the PACELC extension).
+
 - **Consistency**: refuse requests that cannot be guaranteed correct. Some users get errors.
 - **Availability**: keep answering on both sides. Some users get stale data, and writes may conflict.
 
@@ -183,6 +205,18 @@ A purchase must reduce stock in one service and charge in another. No single dat
 ## Consensus: Raft in plain words
 
 Consensus is how a group of nodes agrees on a sequence of values even though some may crash. It powers etcd, Consul, ZooKeeper, and the metadata layer of Kafka, CockroachDB and many others. Raft is the algorithm designed to be understood.
+
+````steps
+title: Raft electing a leader and committing a write
+### Followers wait for a heartbeat
+Every node starts as a follower. If a follower hears nothing from a leader before its random timeout, it becomes a candidate for a new **term**.
+### The candidate asks for votes
+It votes for itself and asks the others. Each node votes once per term. A majority makes it leader; random timeouts make ties rare.
+### The leader replicates entries
+Clients send writes to the leader. It appends them to its log and sends them to followers.
+### Commit on majority
+Once a majority has stored the entry, it is **committed** and applied. Any future leader must have it, because any two majorities overlap.
+````
 
 1. **Roles**: every node is a follower, a candidate, or the leader.
 2. **Leader election**: followers expect heartbeats from the leader. If one hears nothing for a randomised timeout, it becomes a candidate, increments the **term** number, and asks for votes. A node votes once per term. Whoever gets a **majority** becomes leader.
@@ -235,6 +269,22 @@ Most systems have one **source of truth** (a relational database) and several **
 | Active-active, write local | Each region accepts writes | Fast everywhere; conflict resolution required |
 
 Two recovery measures to state in a design: **RPO** (recovery point objective: how much data you may lose, in time) and **RTO** (recovery time objective: how long you may be down).
+
+> [!trend]
+> "Distributed SQL" databases (CockroachDB, YugabyteDB, Google Spanner, and newer serverless ones like Aurora DSQL) shard and replicate automatically with Raft or Paxos underneath, so many teams never hand-shard. Change data capture into Kafka, then into search indexes, caches and lakehouse tables (Apache Iceberg), is the standard way to keep derived data in sync.
+
+```cards
+Q: What problem does replication lag cause, and one fix?
+A: A user may not see their own write. Read your own writes from the primary for a short time after writing.
+Q: Quorum condition for reading the latest write?
+A: R + W > N.
+Q: A good shard key has what two properties?
+A: High cardinality with even spread, and it matches the common query so most queries hit one shard.
+Q: CAP: during a partition, what must a system choose between?
+A: Consistency (refuse some requests) or availability (answer, possibly stale).
+Q: Why does Raft need a majority?
+A: Any two majorities overlap, so a committed entry is always known to the next leader.
+```
 
 ## Check yourself
 

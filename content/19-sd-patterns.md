@@ -4,6 +4,9 @@ title: Architecture patterns: services, events, sagas and resilience
 minutes: 60
 ---
 
+> [!goal]
+> You can choose between a monolith and microservices, keep data consistent across services with sagas and the outbox, and make calls safe with timeouts, retries with jitter and circuit breakers.
+
 Building blocks are the parts; patterns are the proven ways to arrange them. This lesson covers how to split a system into services, how services talk, how to keep data correct across them, and how to stop one failure from becoming an outage.
 
 ## Monolith, modular monolith, microservices
@@ -16,6 +19,9 @@ Building blocks are the parts; patterns are the proven ways to arrange them. Thi
 | Strength | Simple to build, test, debug and deploy | Simplicity plus clean boundaries | Teams ship independently; parts scale and fail separately |
 | Cost | Tangles as it grows | Needs discipline | Network failures, data consistency, tracing, operational overhead |
 | Fits | Small teams, new products | Most growing products | Large organisations with many teams |
+
+> [!tip]
+> Start with a **modular monolith**: one deployable, with clear internal modules that do not reach into each other's tables. Split a module into a service only when a real pressure demands it: a team needs to ship on its own, or one part needs to scale very differently.
 
 Start with a well-structured monolith. Microservices solve an **organisational** problem (many teams stepping on each other in one codebase) and create **distributed-systems** problems. A network call can be slow, fail, or succeed without you hearing back; a function call cannot.
 
@@ -102,6 +108,20 @@ Design notes for events:
 ### The saga pattern
 
 A saga replaces one distributed transaction with a sequence of local transactions. Each step has a **compensating action**. If a step fails, the completed steps are compensated in reverse order.
+
+```diagram
+title: An order saga with compensations
+flow: right
+Order [hot]: Creates the order as PENDING and drives the saga.
+Payment: Charges the card. Compensation: refund.
+Inventory [db]: Reserves stock. Compensation: release.
+Shipping: Books a courier. If this fails, run compensations in reverse.
+Order -> Payment: 1 charge
+Payment -> Inventory: 2 reserve
+Inventory -> Shipping: 3 book
+Shipping --> Inventory: on failure, release | Each step has an undo. There is no global transaction, so failure means running the undos.
+Inventory --> Payment: then refund
+```
 
 ```python run
 class StepFailed(Exception):
@@ -220,6 +240,16 @@ Rules: retry only **idempotent** operations; never retry client errors (4xx); ca
 
 When a dependency keeps failing, stop calling it for a while. That lets it recover and lets your service fail fast instead of piling up waiting requests.
 
+````steps
+title: The three states of a circuit breaker
+### Closed
+Calls go through normally. The breaker counts failures in a rolling window.
+### Open
+Failures crossed a threshold (say 50% of the last 20 calls). Now every call fails **instantly** without touching the sick service, which gets room to recover and your threads stop piling up.
+### Half-open
+After a cool-down, a few trial calls are let through. If they succeed, the breaker closes; if they fail, it opens again for another cool-down.
+````
+
 - **Closed**: calls pass. Count failures.
 - **Open**: after too many failures, reject calls immediately for a cooling period.
 - **Half-open**: allow one trial call. Success closes the circuit; failure reopens it.
@@ -308,6 +338,22 @@ Within one service, keep business logic independent of frameworks and databases.
 
 - **Layered**: presentation → application/service → domain → data access. Each layer calls only the one below.
 - **Hexagonal (ports and adapters)**: the domain sits in the centre and defines interfaces (ports). The web framework, the database and external APIs are adapters plugged into those ports. You can test the domain with fakes and replace an adapter without touching the rules.
+
+> [!trend]
+> Many teams are consolidating microservices back into fewer, larger services or modular monoliths after counting the operational cost. **Durable execution** engines such as Temporal turn sagas and long workflows into ordinary-looking code that survives crashes and retries, and the same idea now runs long AI agent workflows.
+
+```cards
+Q: Saga in one line?
+A: A sequence of local transactions, each with a compensating action to undo it if a later step fails.
+Q: What problem does the outbox pattern solve?
+A: Writing to the DB and publishing an event atomically: write the event to an outbox table in the same transaction, then relay it.
+Q: Why add jitter to retries?
+A: So many clients do not retry in lockstep and hammer the recovering service at the same instant.
+Q: Circuit breaker states?
+A: Closed, open, half-open.
+Q: CQRS?
+A: Separate models (often separate stores) for writes and for reads.
+```
 
 ## Check yourself
 

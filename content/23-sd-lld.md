@@ -4,6 +4,9 @@ title: Low-level design: SOLID, design patterns and worked class designs
 minutes: 65
 ---
 
+> [!goal]
+> You can turn a small spec (parking lot, expense sharing, cache) into clean classes, apply SOLID where it helps, recognise the common design patterns, and explain each choice in an LLD interview.
+
 High-level design decides which services exist. Low-level design (LLD) decides the classes inside one: their responsibilities, relationships and interfaces. Interviews call it "machine coding" or "object-oriented design", and you are judged on whether the code is correct, readable and easy to extend.
 
 ## The four ideas of object-oriented design
@@ -12,6 +15,9 @@ High-level design decides which services exist. Low-level design (LLD) decides t
 - **Abstraction**: expose what something does, hide how. A `PaymentGateway` has `charge()`; the caller does not care which provider is behind it.
 - **Inheritance**: a class reuses and specialises another. Use it for true "is a" relationships only.
 - **Polymorphism**: different classes answer the same call in their own way, so code can work with any of them.
+
+> [!analogy]
+> A TV remote is good object design. **Encapsulation**: you press buttons, you never touch the circuit. **Abstraction**: "volume up" hides how it works. **Inheritance**: a smart-TV remote is a remote with extras. **Polymorphism**: the same "power" button works on any TV that understands it.
 
 ## SOLID, with a before and after for each
 
@@ -74,6 +80,18 @@ Many small interfaces are better than one large one. A `Printer` that only print
 ### Dependency inversion
 
 High-level code depends on abstractions, not concrete classes. Pass dependencies in.
+
+```diagram
+title: Dependency inversion: both sides depend on an interface
+flow: right
+OrderService [hot]: High-level business rule. Asks for something that can send a message.
+Notifier: The interface (a Protocol in Python) with one method, send.
+EmailNotifier: One implementation.
+FakeNotifier: Used in tests; records messages instead of sending.
+OrderService -> Notifier: depends on
+EmailNotifier --> Notifier: implements
+FakeNotifier --> Notifier: implements
+```
 
 ```python run
 class SmtpMailer:
@@ -169,6 +187,9 @@ except ValueError as exc:
 4. **Sketch the main flows** through the objects.
 5. **Write the code**, core first, with clear names and small methods.
 6. **Handle edge cases and concurrency**; say how you would extend it.
+
+> [!interview]
+> Spend the first minutes on requirements and the core **nouns** (classes) and **verbs** (methods). Then write the class skeletons, then fill in one main flow end to end. A working core path with clear names beats a half-finished hierarchy of fifteen classes.
 
 ## Worked design 1: parking lot
 
@@ -373,6 +394,22 @@ The cache does not know how eviction works; the policy does not know what is sto
 - Invalid states made impossible: validated constructors, enums instead of strings, private fields with methods.
 - No premature generality: design for the stated requirements, and say how you would extend.
 - Tests for the core rules.
+
+> [!trend]
+> Modern Python LLD leans on **dataclasses**, **Protocols** for interfaces and type checking (mypy, pyright or Astral's new `ty`), and composition over deep inheritance. When AI assistants write much of the code, clear boundaries and small interfaces are what keep it reviewable, so these skills matter more, not less.
+
+```cards
+Q: Single responsibility in one line?
+A: A class should have one reason to change.
+Q: Open/closed?
+A: Add new behaviour by adding code (a new class), not by editing working code.
+Q: Which pattern lets you swap eviction policies in a cache?
+A: Strategy.
+Q: Which pattern notifies many listeners when something changes?
+A: Observer.
+Q: Composition or inheritance by default?
+A: Composition. Use inheritance only for a true is-a relationship that obeys Liskov substitution.
+```
 
 ## Check yourself
 
