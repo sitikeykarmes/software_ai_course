@@ -4,6 +4,9 @@ title: Caching, queues and background processing
 minutes: 50
 ---
 
+> [!goal]
+> You can add a cache in front of a slow read, avoid stale data and stampedes, explain when to put work on a queue, and tell a task queue, pub/sub and a log like Kafka apart, including what "at least once" means for your code.
+
 Caches make reads fast by keeping a copy of the answer closer to where it is needed. Queues make writes reliable by letting slow work happen later. Almost every system that scales uses both.
 
 ## Where caches sit
@@ -22,6 +25,20 @@ Why it works: memory is about a thousand times faster than disk, and most traffi
 ## Cache-aside, the default strategy
 
 On a read: check the cache; on a miss read the database, store the result with a time to live (TTL), return it. On a write: update the database, then delete the cache key so the next read refills it.
+
+```diagram
+title: Cache-aside: check the cache, fall back to the database
+flow: right
+App [hot]: Your service handling GET /product/7.
+Cache [queue]: Redis. Microseconds, but small and may be stale.
+DB [db]: The source of truth. Milliseconds.
+App -> Cache: 1 get product:7 | A hit returns here. Done.
+App -> DB: 2 on a miss, SELECT | Only when the cache did not have it.
+App -> Cache: 3 set with a TTL | So the next read is a hit. The TTL bounds how stale it can get.
+```
+
+> [!analogy]
+> A cache is the sticky note on your monitor with the Wi-Fi password: much faster than finding the router, but if someone changes the password the note is wrong until you rewrite or throw it away. TTLs and deleting on write are how you throw the note away.
 
 ```python run
 import time
@@ -128,6 +145,18 @@ A content delivery network keeps copies of your static files on servers in hundr
 
 When a user places an order you must charge the card now. Sending the email, updating analytics and notifying the warehouse can happen a few seconds later. The API writes a message to a queue and returns immediately; **workers** consume messages at their own pace.
 
+```diagram
+title: Doing slow work after the response
+flow: right
+User [user]: Clicks "Sign up".
+API [hot]: Saves the user and answers 201 in 30 ms.
+Queue [queue]: Holds jobs durably until a worker takes them.
+Worker: Sends the welcome email, resizes the avatar. Retries on failure.
+User -> API: POST /signup
+API --> Queue: enqueue send_welcome | Asynchronous: the user does not wait for the email.
+Queue --> Worker: deliver job
+```
+
 What that buys:
 
 - **Speed**: the user gets a response without waiting for slow steps.
@@ -203,6 +232,9 @@ Example: an e-commerce site publishes `OrderPlaced` to the `orders` topic. The i
 | At least once | Never loses, may deliver twice | Acknowledge after processing; the normal choice |
 | Exactly once | Each message takes effect once | At-least-once delivery plus **idempotent consumers** |
 
+> [!key]
+> In practice you get **at-least-once** delivery, so every consumer must be **idempotent**: processing the same message twice must have the same effect as once. Store a processed-message ID, or use upserts, so a redelivery is harmless.
+
 An idempotent consumer can process the same message twice with the same result as once, usually by recording processed message IDs:
 
 ```python run
@@ -245,6 +277,22 @@ def send_receipt(self, order_id):
 
 # in the API handler
 send_receipt.delay(order.id)       # returns immediately
+```
+
+> [!trend]
+> After Redis changed its license in 2024, the Linux Foundation fork **Valkey** ([valkey.io](https://valkey.io)) became the default on several clouds; Redis 8 then added an open-source AGPL option. **Kafka 4.0** (2025) removed ZooKeeper entirely in favour of its built-in KRaft mode and previewed "queues for Kafka" (share groups), so one system can do both log-style and work-queue consumption ([Kafka blog](https://kafka.apache.org/blog)).
+
+```cards
+Q: Cache-aside read path in three steps?
+A: Read the cache; on a miss read the DB; write the result to the cache with a TTL.
+Q: What is a cache stampede and one fix?
+A: A hot key expires and thousands of requests hit the DB at once. Fix: a lock so one request refills, or early random refresh.
+Q: Queue vs pub/sub?
+A: Queue: each message goes to one worker. Pub/sub: each message goes to every subscriber.
+Q: Why does Kafka keep messages after they are read?
+A: It is a log: consumers track their own offset, so new consumers can replay history.
+Q: At-least-once delivery means your consumer must be...?
+A: Idempotent.
 ```
 
 ## Check yourself

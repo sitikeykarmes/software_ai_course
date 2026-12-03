@@ -4,6 +4,9 @@ title: Networking: what happens when you open a URL
 minutes: 45
 ---
 
+> [!goal]
+> You can trace what happens from typing a URL to seeing the page: DNS, TCP, TLS, HTTP, and the proxies in between, and you can use curl and dig to find which step is broken.
+
 Typing `https://shop.example.com/cart` triggers a fixed chain: find the server's address, open a connection, encrypt it, send a request, receive a response. Each link in the chain is a classic interview question and a common place for outages.
 
 ## The chain, step by step
@@ -14,6 +17,22 @@ Typing `https://shop.example.com/cart` triggers a fixed chain: find the server's
 4. **HTTP request**. The browser sends a method, a path, headers and sometimes a body.
 5. **Server side**. The request passes a CDN or load balancer, reaches an application server, which may call a cache, a database and other services.
 6. **HTTP response**. A status code, headers and a body come back. The browser parses the HTML, requests the CSS, JavaScript and images it references, and renders the page.
+
+```diagram
+title: Typing a URL: the four round trips before the first byte
+flow: right
+Browser [user]: You type https://example.com and press Enter.
+DNS resolver [ext]: Turns the name into an IP address. Cached for the record's TTL.
+Server: The machine (or load balancer) at that IP, listening on port 443.
+App [hot]: Your code. It finally sees an HTTP request.
+Browser -> DNS resolver: 1 what is the IP? | A DNS query over UDP port 53 (or DNS over HTTPS).
+Browser -> Server: 2 TCP handshake | SYN, SYN-ACK, ACK. One round trip.
+Browser -> Server: 3 TLS handshake | Agree on keys and check the certificate. One round trip with TLS 1.3.
+Server -> App: 4 HTTP request | GET / with headers and cookies.
+```
+
+> [!analogy]
+> DNS is the phone book, IP is the street address, the port is the flat number, TCP is a phone call where both sides confirm every sentence, TLS is speaking in a code only the two of you know, and HTTP is the language you speak once the call is up.
 
 ## The layer model
 
@@ -64,6 +83,18 @@ except OSError as exc:
 | Speed | Some overhead | Minimal overhead |
 | Used by | HTTP/1.1, HTTP/2, databases, SSH | DNS, video calls, games, QUIC (HTTP/3) |
 
+````steps
+title: The TCP three-way handshake
+### SYN
+The client sends a segment with the SYN flag and its starting sequence number: "I want to talk, my numbers start at 1000."
+### SYN-ACK
+The server answers: "Got 1000, expecting 1001 next. My numbers start at 5000."
+### ACK
+The client confirms 5000. The connection is open, one full round trip later. This is why reusing connections (keep-alive, pooling) matters: every new one costs that round trip, plus TLS.
+### Data, with acknowledgements
+Every byte is numbered and acknowledged. Lost segments are resent and the receiver puts them back in order. UDP skips all of this: no handshake, no order, no resend, which is exactly what games, calls and QUIC want.
+````
+
 TCP also does **flow control** (do not overwhelm the receiver) and **congestion control** (slow down when the network drops packets).
 
 A complete TCP server and client fit in a few lines. This runs both on your machine:
@@ -94,6 +125,9 @@ Every web framework is built on exactly this: accept a connection, read bytes, p
 ## TLS and HTTPS
 
 TLS gives three guarantees: **confidentiality** (nobody on the path can read it), **integrity** (nobody can alter it unnoticed), **authentication** (the server is who the certificate says).
+
+> [!plain]
+> TLS gives you three things: **privacy** (others see scrambled bytes), **integrity** (nobody can change them unnoticed) and **identity** (the certificate proves you reached the real example.com, because a certificate authority your browser trusts signed it).
 
 1. The client says hello and lists the ciphers it supports.
 2. The server replies with its **certificate**: its public key plus identity, signed by a **certificate authority (CA)**.
@@ -179,6 +213,22 @@ except OSError as exc:
 | `tracert host` (Windows) / `traceroute host` | Each hop on the path |
 | `netstat -ano` (Windows) / `ss -tlnp` (Linux) | Which ports are listening and which process owns them |
 | Browser DevTools, Network tab | Every request a page makes, with timing |
+
+> [!trend]
+> **HTTP/3** runs HTTP over QUIC, which is built on UDP and merges the TCP and TLS handshakes into one round trip; it is standard ([RFC 9114](https://www.rfc-editor.org/rfc/rfc9114)) and carries a large share of browser traffic to big sites. TLS is going **post-quantum**: browsers and CDNs now negotiate the hybrid key exchange X25519MLKEM768 by default, built on the NIST ML-KEM standard ([FIPS 203](https://csrc.nist.gov/pubs/fips/203/final)), so traffic recorded today cannot be decrypted by a future quantum computer.
+
+```cards
+Q: Name the steps before your app sees a request.
+A: DNS lookup, TCP handshake, TLS handshake, then the HTTP request.
+Q: TCP or UDP for a video call, and why?
+A: UDP. A late packet is useless; resending it only adds delay.
+Q: What does a TLS certificate prove?
+A: That the server holds the private key for that domain, vouched for by a trusted certificate authority.
+Q: 502 vs 504 from a proxy?
+A: 502: the upstream gave a bad or no response. 504: the upstream did not answer in time.
+Q: Which tool shows the DNS answer for a name?
+A: dig (or nslookup). curl -v shows the TCP, TLS and HTTP steps.
+```
 
 ## Check yourself
 

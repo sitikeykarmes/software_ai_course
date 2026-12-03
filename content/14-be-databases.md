@@ -284,6 +284,9 @@ Replication, sharding and consistency are covered in depth in [data at scale](#s
 
 Data flows from OLTP systems to an OLAP warehouse through ETL or ELT pipelines.
 
+> [!trend]
+> PostgreSQL keeps absorbing jobs that used to need a separate database. Version 18 (September 2025) added asynchronous I/O, B-tree skip scan, virtual generated columns and a built-in `uuidv7()` for time-ordered keys that index well ([release notes](https://www.postgresql.org/docs/release/18.0/)). With extensions like pgvector it also serves as the vector store for many AI apps. On the analytics side, embedded engines such as DuckDB run OLAP queries over Parquet files on a laptop.
+
 ## Check yourself
 
 ```quiz

@@ -4,6 +4,9 @@ title: Operating systems and concurrency
 minutes: 45
 ---
 
+> [!goal]
+> You can explain what a process, a thread and a coroutine are, spot a race condition in code, pick threads, processes or asyncio for a given job, and describe how a web server serves thousands of users at once.
+
 Every server is a program asking the operating system for CPU time, memory, files and network sockets. Knowing how the OS hands these out explains most performance and reliability behaviour you will meet in production.
 
 ## Processes and threads
@@ -11,6 +14,22 @@ Every server is a program asking the operating system for CPU time, memory, file
 - A **process** is a running program with its own private memory. One process crashing does not corrupt another. Starting one is relatively expensive.
 - A **thread** is a path of execution inside a process. Threads share the process's memory, so they are cheap to create and can corrupt each other's data.
 - The OS **scheduler** gives each runnable thread a short time slice on a CPU core, then switches. A **context switch** saves one thread's registers and loads another's; it costs microseconds, so thousands of busy threads waste real CPU time on switching.
+
+> [!analogy]
+> A **process** is a restaurant kitchen: its own room, its own fridge (memory), its own staff. A **thread** is one cook in that kitchen: cooks share the fridge, which is fast, but two cooks grabbing the last egg at once is how bugs happen. A **coroutine** is one cook juggling many dishes, switching whenever a pot needs to simmer.
+
+```diagram
+title: What lives where
+flow: down
+Process [hot]: Its own memory, open files and at least one thread. Crashing one process does not take down another.
+Thread A: Own stack and registers, shares the process memory.
+Thread B: Same as A. Shared memory makes talking cheap and races possible.
+Heap [db]: Objects every thread in the process can reach.
+Process -> Thread A: runs
+Process -> Thread B: runs
+Thread A -> Heap: read and write | Without a lock, two threads can update the same object at once.
+Thread B -> Heap: read and write
+```
 
 | | Process | Thread |
 | --- | --- | --- |
@@ -28,6 +47,9 @@ Every server is a program asking the operating system for CPU time, memory, file
 - **Memory leak**: memory that is never released. In garbage-collected languages it usually means something still holds a reference, such as an ever-growing cache or list.
 - **Python memory**: objects are reference-counted and freed when the count hits zero; a cycle collector cleans up objects that reference each other.
 
+> [!plain]
+> Every process thinks it owns one big, private block of memory starting at address 0. The OS and the CPU translate those *virtual* addresses into real RAM a page (usually 4 KB) at a time. That is why one program cannot read another's memory, and why using more memory than RAM makes everything crawl: pages get swapped to disk.
+
 ## System calls and file descriptors
 
 Programs run in **user mode** and cannot touch hardware. To read a file or send a packet they make a **system call**, which switches into the **kernel**. `open`, `read`, `write`, `socket`, `fork` and `mmap` are system calls.
@@ -39,6 +61,9 @@ Every open file, socket or pipe is represented by a small integer, a **file desc
 - **Concurrency**: making progress on many tasks by interleaving them. One cook switching between three dishes.
 - **Parallelism**: tasks literally running at the same instant on different cores. Three cooks.
 
+> [!analogy]
+> Concurrency is one barista taking an order, starting the espresso, and taking the next order while it pours. Parallelism is two baristas. Concurrency is about **structure** (many tasks in progress), parallelism about **hardware** (many tasks running at the same instant).
+
 Workloads fall into two kinds:
 
 - **I/O-bound**: mostly waiting on network or disk. Web servers and API clients are like this. Concurrency helps a great deal because waiting tasks can overlap.
@@ -49,6 +74,18 @@ Workloads fall into two kinds:
 ### Race conditions
 
 Two threads read, modify and write the same data and the result depends on timing. Run this several times; the unsafe total is usually wrong.
+
+````steps
+title: How two threads lose an update to counter = 5
+### Thread A reads
+A runs `counter += 1`, which is really three steps: read, add, write. A reads 5.
+### The OS switches threads
+Before A writes, the scheduler pauses A and runs B. B also reads **5**.
+### Both write 6
+B adds 1 and writes 6. A resumes with its stale 5, adds 1 and writes 6 too.
+### One increment vanished
+Two increments ran and the counter is 6, not 7. A lock around read-add-write makes the three steps one unit no other thread can interrupt.
+````
 
 ```python run
 import threading, time
@@ -136,6 +173,9 @@ if __name__ == "__main__":
 
 One thread runs an **event loop**. A coroutine runs until it reaches `await`, then hands control back so another coroutine can run. Nothing runs in parallel, yet thousands of network waits overlap. The OS feature underneath is non-blocking sockets with `epoll` or its equivalents, which tell the loop which sockets are ready.
 
+> [!tip]
+> Choose by what the work waits on. Waiting on the network or disk (I/O-bound): **asyncio** or threads. Crunching numbers (CPU-bound): **processes** (or free-threaded Python, below). Mixing them: run the CPU part with `asyncio.to_thread` or a process pool so the event loop never blocks.
+
 ```python run
 import asyncio, time
 
@@ -163,6 +203,22 @@ One hundred half-second waits finish in about half a second. One blocking call i
 | Hybrid | Several processes, each with an event loop | Gunicorn managing Uvicorn workers | Uses all cores and handles many connections |
 
 A FastAPI service in production usually runs one Uvicorn worker process per CPU core. The course server you are using right now, `app.py`, uses the thread-per-request model from the standard library.
+
+> [!trend]
+> Python 3.14 (October 2025) made the free-threaded build, with no global interpreter lock, an officially supported option ([PEP 779](https://peps.python.org/pep-0779/), [What's new in 3.14](https://docs.python.org/3/whatsnew/3.14.html)). Threads can now use every core for CPU work, which makes the race conditions above matter even more in Python. On Linux, **io_uring** lets servers submit batches of I/O without a system call per operation, and PostgreSQL 18 uses it for asynchronous reads.
+
+```cards
+Q: Process vs thread in one line?
+A: A process has its own memory; threads inside one process share memory.
+Q: Why does counter += 1 race across threads?
+A: It is read, add, write. Another thread can run between the read and the write.
+Q: Four conditions for deadlock?
+A: Mutual exclusion, hold and wait, no preemption, circular wait. Break any one (e.g. always lock in the same order).
+Q: I/O-bound job with 10,000 slow network calls. Threads, processes or asyncio?
+A: asyncio (or threads). The work is waiting, not computing.
+Q: What happens if you call time.sleep(5) inside an async function?
+A: The whole event loop freezes for 5 seconds. Use await asyncio.sleep(5).
+```
 
 ## Check yourself
 

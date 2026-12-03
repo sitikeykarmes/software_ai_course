@@ -205,8 +205,9 @@
       return { d: 'M' + sx + ',' + sy + ' C' + sx + ',' + (sy + r) + ' ' + Lx + ',' + y1 + ' ' + Lx + ',' + (y1 + r) + ' L' + Lx + ',' + (y2 - r) + ' C' + Lx + ',' + y2 + ' ' + tx + ',' + (ty - r) + ' ' + tx + ',' + ty, lx: Lx, ly: (y1 + y2) / 2 };
     }
     if (!e.back && b.layer > a.layer) {
-      if (horiz) { sx = a.x + a.w; sy = a.y + a.h / 2; tx = b.x; ty = b.y + b.h / 2; var dx = (tx - sx) / 2; c1x = sx + dx; c1y = sy; c2x = tx - dx; c2y = ty; }
-      else { sx = a.x + a.w / 2; sy = a.y + a.h; tx = b.x + b.w / 2; ty = b.y; var dy = (ty - sy) / 2; c1x = sx; c1y = sy + dy; c2x = tx; c2y = ty - dy; }
+      var off = e.bend || 0;   // several arrows between the same two boxes bow apart
+      if (horiz) { sx = a.x + a.w; sy = a.y + a.h / 2; tx = b.x; ty = b.y + b.h / 2; var dx = (tx - sx) / 2; c1x = sx + dx; c1y = sy + off; c2x = tx - dx; c2y = ty + off; }
+      else { sx = a.x + a.w / 2; sy = a.y + a.h; tx = b.x + b.w / 2; ty = b.y; var dy = (ty - sy) / 2; c1x = sx + off; c1y = sy + dy; c2x = tx + off; c2y = ty - dy; }
     } else {   // backwards or inside one layer: go round underneath (or to the right when the flow goes down)
       if (horiz) { sx = a.x + a.w / 2; sy = a.y + a.h; tx = b.x + b.w / 2; ty = b.y + b.h; var low = H - 10; c1x = sx; c1y = low; c2x = tx; c2y = low; }
       else { sx = a.x + a.w; sy = a.y + a.h / 2; tx = b.x + b.w; ty = b.y + b.h / 2; var right = W - 10; c1x = right; c1y = sy; c2x = right; c2y = ty; }
@@ -244,6 +245,9 @@
       '<marker id="' + id + 'b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="fig-head on" d="M0,0 L10,5 L0,10 z"/></marker></defs>';
     var labels = '', placed = d.nodes.map(function (n) { return { x: n.x - 3, y: n.y - 3, w: n.w + 6, h: n.h + 6 }; });
     function hit(r) { for (var q = 0; q < placed.length; q++) { var o = placed[q]; if (r.x < o.x + o.w && o.x < r.x + r.w && r.y < o.y + o.h && o.y < r.y + r.h) return o; } return null; }
+    var groups = {};
+    d.edges.forEach(function (e) { if (e.from !== e.to && !e.back && (e.lane === null || e.lane === undefined)) { var k = e.from.name + '\u0000' + e.to.name; (groups[k] = groups[k] || []).push(e); } });
+    Object.keys(groups).forEach(function (k) { var g = groups[k]; g.forEach(function (e, i) { e.bend = (i - (g.length - 1) / 2) * 44; }); });
     d.edges.forEach(function (e) {
       var p = edgePath(e, L.horiz, L.H, L.W);
       e.p = p;
