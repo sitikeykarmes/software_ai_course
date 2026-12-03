@@ -257,6 +257,14 @@
           if (L.horiz) r.y = (r.y + r.h / 2 < o.y + o.h / 2) ? o.y - r.h - 2 : o.y + o.h + 2;
           else r.x = (r.x + r.w / 2 < o.x + o.w / 2) ? o.x - r.w - 2 : o.x + o.w + 2;
         }
+        var cx = Math.max(2, Math.min(r.x, L.W - r.w - 2)), cy = Math.max(2, Math.min(r.y, L.H - r.h - 2));
+        if (cx !== r.x || cy !== r.y) {   // pushed back inside the drawing: slide along the other axis until it is clear again
+          r.x = cx; r.y = cy; tries = 0;
+          while ((o = hit(r)) && tries++ < 12) {
+            if (L.horiz) r.x = (r.x + r.w / 2 < o.x + o.w / 2) ? o.x - r.w - 2 : o.x + o.w + 2;
+            else r.y = (r.y + r.h / 2 < o.y + o.h / 2) ? o.y - r.h - 2 : o.y + o.h + 2;
+          }
+        }
         placed.push(r); p.lx = r.x + r.w / 2; p.ly = r.y + 10;
       }
       svg += '<path class="fig-edge' + (e.dashed ? ' dashed' : '') + '" data-e="' + e.i + '" d="' + p.d + '" marker-end="url(#' + id + 'a)"' + (e.both ? ' marker-start="url(#' + id + 'a)"' : '') + '/>';
