@@ -4,11 +4,17 @@ title: Testing, observability, reliability and security
 minutes: 60
 ---
 
+> [!goal]
+> You can write useful tests at the right level, add structured logs, metrics and traces so you can debug production, define SLOs, and defend against the OWASP top risks in your own code.
+
 Shipping code is half the job. The other half is proving it works before release, knowing when it breaks afterwards, and keeping attackers out. These habits are what most distinguish experienced engineers.
 
 ## Testing
 
 A test runs your code and checks the result automatically. Tests let you change code without fear, which is the real reason to write them.
+
+> [!analogy]
+> The testing pyramid is like checking a car. Many quick checks of single parts (unit tests: does the brake pad fit?), fewer checks of parts working together (integration: do the brakes stop the wheel?), and a few full test drives (end-to-end), because test drives are slow and costly.
 
 | Level | What it exercises | Speed | How many |
 | --- | --- | --- | --- |
@@ -92,6 +98,20 @@ Other kinds: **contract tests** (two services agree on an API shape), **load tes
 
 You cannot fix what you cannot see. Three signals answer three different questions.
 
+```diagram
+title: The three signals and the question each answers
+flow: right
+Service [hot]: Your app, instrumented with OpenTelemetry.
+Logs [db]: What happened? One JSON event per line with a request ID.
+Metrics [db]: How much, how often? Counters and histograms for rate, errors, latency.
+Traces [db]: Where did the time go? One request across every service as nested spans.
+Alerts [user]: Fire on symptoms users feel, like the error rate breaking the SLO.
+Service -> Logs: events
+Service -> Metrics: numbers
+Service -> Traces: spans
+Metrics --> Alerts: thresholds and burn rate
+```
+
 | Signal | Answers | Tools |
 | --- | --- | --- |
 | Logs | What exactly happened in this request? | Structured JSON to Loki, Elasticsearch, CloudWatch |
@@ -174,6 +194,9 @@ A trace follows one request through every service. Each unit of work is a **span
 | SLA (agreement) | A contract with consequences | Credits if availability drops below 99.5% |
 | Error budget | 100% minus the SLO | 0.1% of requests may fail this month |
 
+> [!plain]
+> **SLI**: what you measure (share of requests under 300 ms). **SLO**: the target (99.9% of them, over 30 days). **Error budget**: the 0.1% you are allowed to miss. While budget remains, ship faster; when it is spent, slow down and fix reliability.
+
 The error budget turns reliability into a decision rule: while budget remains, ship features; when it is spent, stop and fix reliability.
 
 ```python run
@@ -239,6 +262,22 @@ Broader habits:
 This course's own server is a small example: it binds to `127.0.0.1` so only your machine can reach it, requires a random token on every POST so that another website cannot ask it to run code, limits request size, and runs examples in a separate process with a time limit. Read `app.py` and find each one.
 
 LLM applications add their own risks, such as prompt injection. See [evals and operations](#ai-evals-ops).
+
+> [!trend]
+> **OpenTelemetry** is the vendor-neutral standard for logs, metrics and traces ([opentelemetry.io](https://opentelemetry.io)), so you instrument once and choose the backend later. The [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/) adds prompt injection, sensitive data disclosure and excessive agent permissions to the classic web risks. Python tooling has consolidated around fast tools like **Ruff** for linting and formatting and **pytest** for tests.
+
+```cards
+Q: Unit, integration, end-to-end: which should you have most of?
+A: Unit tests: fast and precise. Fewer integration tests, a handful of end-to-end.
+Q: The four golden signals?
+A: Latency, traffic, errors, saturation.
+Q: SLO 99.9% over 30 days. Error budget?
+A: About 43 minutes of failure (0.1%).
+Q: How to stop SQL injection?
+A: Parameterised queries; never build SQL by string formatting.
+Q: Why put a request ID in every log line?
+A: To follow one request across services and log lines.
+```
 
 ## Check yourself
 

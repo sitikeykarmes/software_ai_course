@@ -4,6 +4,9 @@ title: The command line, Linux and Git
 minutes: 50
 ---
 
+> [!goal]
+> You are at home in a terminal: you move around, chain commands with pipes, read permissions, inspect processes and logs on a server, and you use Git confidently, including branching, rebasing and undoing mistakes.
+
 Servers run Linux, and every team shares code through Git. Daily fluency in both is assumed in any software role. On a Windows laptop you can practise most of this in Git Bash, PowerShell or WSL; the commands below note the differences that matter.
 
 ## Why the command line
@@ -28,6 +31,9 @@ A terminal lets you automate, combine small tools, and work on machines that hav
 ## Pipes and redirection
 
 The Unix idea: small programs that do one thing, connected by pipes. The output of one becomes the input of the next.
+
+> [!analogy]
+> Each command is a machine on a factory line that does one job. A pipe `|` is the conveyor belt between machines: `cat access.log | grep 500 | wc -l` reads, filters, then counts, and no machine needs to know about the others.
 
 ```bash
 cat access.log | grep " 500 " | wc -l                         # how many server errors
@@ -106,6 +112,20 @@ When a script grows past twenty lines or needs real logic, write it in Python.
 
 Git stores **snapshots** of your project called commits. Each commit records its parent, so history forms a graph. A **branch** is a movable label pointing at a commit. `HEAD` is the commit you currently have checked out.
 
+```diagram
+title: Where your changes live in Git
+flow: right
+Working tree [user]: The files you edit. Git notices changes but does not record them yet.
+Staging area: What the next commit will contain. Lets you commit part of your changes.
+Local repo [db]: Commits on your machine, each a snapshot with a parent.
+Remote [ext]: GitHub or GitLab, shared with the team.
+Working tree -> Staging area: git add
+Staging area -> Local repo: git commit
+Local repo -> Remote: git push
+Remote --> Local repo: git fetch | fetch downloads; pull is fetch plus merge (or rebase).
+Local repo --> Working tree: git switch, restore
+```
+
 Three places a change can be:
 
 | Place | Meaning | Move it forward with |
@@ -138,6 +158,18 @@ A good commit is small, does one thing, and has a message that says why. "Fix bu
 - **Merge** joins two branches with a merge commit. History shows exactly what happened, including the parallel work.
 - **Rebase** rewrites your commits so they sit on top of the target branch, giving a straight line. Never rebase commits that others have already pulled; you would rewrite history they depend on.
 - **Squash merge** combines a branch's commits into one on the main branch. Common for pull requests.
+
+````steps
+title: Rebasing your feature branch onto the latest main
+### Where you start
+You branched from main at commit B and made commits F1 and F2. Meanwhile main gained C and D.
+### git fetch, then git rebase origin/main
+Git sets F1 and F2 aside, moves your branch to D, then replays F1 and F2 on top as new commits F1' and F2'.
+### Fix conflicts one commit at a time
+If F1 touches a line that C changed, Git stops. Edit the file, `git add` it, `git rebase --continue`.
+### Push with care
+History changed, so the push needs `git push --force-with-lease`, which refuses if someone else pushed in the meantime. Never rebase a shared branch others build on.
+````
 
 **Conflicts** happen when two branches change the same lines. Git marks the file:
 
@@ -182,6 +214,22 @@ Edit the file to the correct final content, remove the markers, `git add` it, an
 5. Merge, and the branch is deleted. Deployment follows automatically or on a release.
 
 This is **trunk-based development**. Long-lived branches drift and produce painful merges. Never commit secrets; if one is pushed, treat it as leaked and rotate it immediately, because rewriting history does not remove copies already cloned.
+
+> [!trend]
+> Trunk-based development with short-lived branches, required reviews and CI checks is the norm; AI assistants now draft commit messages, PR descriptions and first-pass reviews, so a clean, small diff matters more than ever. Modern CLI tools worth knowing: `rg` (ripgrep) for search, `fd` for finding files, `jq` for JSON, and `gh`/`glab` for working with pull requests from the terminal.
+
+```cards
+Q: What does chmod 640 mean?
+A: Owner read and write, group read, others nothing.
+Q: Find which process listens on port 8000?
+A: ss -ltnp | grep 8000 (or lsof -i :8000).
+Q: Merge vs rebase in one line?
+A: Merge keeps both histories with a merge commit; rebase replays your commits on top for a straight line.
+Q: Undo the last commit but keep the changes?
+A: git reset --soft HEAD~1.
+Q: You committed a secret. Is deleting it in the next commit enough?
+A: No. It is still in history: rotate the secret first, then rewrite history if needed.
+```
 
 ## Check yourself
 
