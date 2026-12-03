@@ -4,11 +4,17 @@ title: Embeddings, vector search and RAG
 minutes: 65
 ---
 
+> [!goal]
+> You can build a retrieval-augmented generation system: embed and chunk documents, search with vectors and keywords, rerank, ground the answer with citations, and measure retrieval and answer quality separately.
+
 Retrieval-augmented generation (RAG) gives a model facts it was never trained on: search your documents, paste the best passages into the prompt, and ask the model to answer from them. It is the most common production AI pattern, and most of its quality comes from the retrieval half. This lesson builds a complete retrieval pipeline in plain Python so that nothing is hidden.
 
 ## Why RAG exists
 
 A model alone has three limits: it does not know your private documents, it does not know anything after its training cutoff, and it cannot show where an answer came from. RAG addresses all three, and updating knowledge means updating documents, not retraining.
+
+> [!analogy]
+> RAG turns a closed-book exam into an open-book one. Instead of hoping the model memorised your company handbook, you find the right pages first and put them in front of it with the question.
 
 ## Embeddings
 
@@ -76,6 +82,24 @@ That last line is why neural embeddings matter, and also why combining both kind
 
 ## The full RAG pipeline
 
+
+```diagram
+title: RAG: index offline, retrieve and answer online
+flow: right
+Sources [db]: PDFs, wikis, tickets, database rows.
+Chunk and embed: Parse to clean text, split into passages, turn each into a vector.
+Index [db]: Vectors, text and metadata (source, date, access rights).
+Question [user]: Rewritten into a standalone search query if needed.
+Retrieve [hot]: Hybrid search: vectors plus keywords, top 20 to 50, filtered by metadata and permissions.
+Rerank: A cross-encoder rescores and keeps the best 5 to 10.
+LLM: Answers only from the passages, with citations, or says it does not know.
+Sources --> Chunk and embed: offline
+Chunk and embed --> Index: store
+Question -> Retrieve: search
+Retrieve -> Index: query
+Retrieve -> Rerank: candidates
+Rerank -> LLM: best passages in the prompt
+```
 ### Indexing (offline)
 
 1. **Load** the sources: PDFs, web pages, wikis, tickets, database rows.
@@ -163,6 +187,9 @@ Comparing a query with every vector is exact, and too slow for millions of vecto
 ### Hybrid search
 
 Vector search finds meaning; keyword search (BM25) finds exact terms such as part numbers, error codes and names. Run both and merge with **reciprocal rank fusion**: each result earns 1 / (60 + rank) from each list.
+
+> [!tip]
+> Vectors find meaning ("cancel my plan" matches "terminate subscription"); keywords find exact things (error code E1042, a product SKU, a person's name). Run both and merge with reciprocal rank fusion; it is the cheapest big win in most RAG systems.
 
 ```python run
 def reciprocal_rank_fusion(*rankings, k=60):
@@ -263,6 +290,22 @@ An assistant over a plant's standard operating procedures and quality manuals:
 - **Metadata filters**: production line, document revision (only the current one), and department.
 - **Answers** must cite the procedure and revision so an operator can verify before acting, and must refuse when the procedures do not cover the question.
 - **Evaluation**: fifty real questions from supervisors with the correct procedure identified, run on every change.
+
+> [!trend]
+> Retrieval keeps improving at the edges: **contextual retrieval** prepends a short summary of the document to each chunk before embedding ([Anthropic](https://www.anthropic.com/news/contextual-retrieval)), late-interaction models (ColBERT, and ColPali for page images) search PDFs without fragile parsing, and **agentic RAG** lets the model decide when and what to search over several rounds. Long context windows reduce but do not remove the need for retrieval: cost, latency and focus still favour sending only what is relevant.
+
+```cards
+Q: Why chunk documents?
+A: Embeddings work best on focused passages, and you can only put a limited amount into the prompt.
+Q: What does a reranker do?
+A: Scores each question-passage pair together (cross-encoder), more accurate than vector similarity alone.
+Q: Two separate things to evaluate in RAG?
+A: Retrieval (did we fetch the right chunks: recall@k) and generation (is the answer faithful and relevant).
+Q: How do you enforce document permissions?
+A: Filter by access metadata at retrieval, so restricted text never reaches the prompt.
+Q: RAG or fine-tuning to teach the model your latest policies?
+A: RAG: knowledge changes, needs citations. Fine-tuning is for style, format and behaviour.
+```
 
 ## Check yourself
 

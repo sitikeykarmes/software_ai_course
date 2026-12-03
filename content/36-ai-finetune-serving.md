@@ -4,6 +4,9 @@ title: Fine-tuning, quantisation and model serving
 minutes: 50
 ---
 
+> [!goal]
+> You know when fine-tuning beats prompting or RAG, how LoRA and QLoRA make it cheap, how to prepare data and run a fine-tune, and what decides speed and cost when you serve a model yourself.
+
 Fine-tune last. First try a better prompt, then few-shot examples, then retrieval, then a stronger model. Fine-tune when you need a consistent style or format, a narrow skill, lower cost through a smaller model, or behaviour that prompts cannot produce. This lesson covers how fine-tuning works, how models are shrunk, and how they are served.
 
 ## When to fine-tune
@@ -31,6 +34,9 @@ Fine-tuning teaches **behaviour**. It is an unreliable way to add **facts**, and
 ## How LoRA works
 
 A weight matrix W of size d × d has millions of entries. LoRA freezes W and learns two thin matrices: B of size d × r and A of size r × d, where the **rank** r is small, such as 8 or 16. The effective weight becomes W + B·A. You train well under 1% of the parameters. Afterwards the adapter can be merged into W, or kept separate and swapped per task.
+
+> [!analogy]
+> Full fine-tuning repaints the whole house. LoRA leaves the house as it is and adds a few thin, removable stickers in the right places: two small matrices per layer whose product is the change. You train well under 1% of the weights and can swap adapters for different tasks.
 
 ```python run
 d = 4096                       # width of one weight matrix in a mid-size model
@@ -146,6 +152,21 @@ Formats you will see: **GGUF** (for llama.cpp and Ollama; runs on CPUs and Apple
 | ONNX Runtime, TensorRT, OpenVINO | Optimised runtimes for classical and vision models | Low-latency inference; edge and industrial PCs |
 | Managed endpoints | Bedrock, Vertex AI, Azure AI Foundry; fast open-model hosts such as Groq and Together | No GPU operations |
 
+```diagram
+title: What happens inside an LLM server
+flow: right
+Requests [user]: Many users at once, prompts of different lengths.
+Scheduler [hot]: Continuous batching: adds and removes requests from the running batch every step.
+Prefill: Processes the whole prompt in parallel. Compute-bound; sets time to first token.
+Decode: Generates one token per step for every request in the batch. Memory-bound.
+KV cache [db]: Stored keys and values for every token so far. PagedAttention manages it like virtual memory.
+Requests -> Scheduler: queue
+Scheduler -> Prefill: new requests
+Prefill -> Decode: then token by token
+Decode -> KV cache: read and append
+Decode --> Requests: stream tokens
+```
+
 Ollama exposes an OpenAI-compatible API on your own machine, so the client code from [the LLM APIs lesson](#ai-llm-apis) works by changing one line:
 
 ```python
@@ -194,6 +215,22 @@ Data-sensitive settings such as manufacturing plants, banks and hospitals often 
 ## Serving classical and vision models
 
 The same principles apply to non-LLM models: export to an optimised format (ONNX), serve behind an API (FastAPI, BentoML, Triton), batch requests, and monitor latency and accuracy. On a factory line the model often runs on an industrial PC or edge GPU beside the camera, because the network round trip to a data centre is too slow or too unreliable for a decision that must be made within a cycle time.
+
+> [!trend]
+> Fine-tuning has shifted toward **reinforcement learning** on tasks with checkable answers (GRPO-style training popularised by DeepSeek-R1) and toward small, specialised models distilled from big ones. On the serving side, **vLLM** ([docs](https://docs.vllm.ai)) and SGLang are the common open-source engines, with speculative decoding and FP8 or 4-bit weights as standard ways to cut cost.
+
+```cards
+Q: Fine-tune or RAG for teaching a consistent output style?
+A: Fine-tune. RAG is for knowledge that changes.
+Q: LoRA in one line?
+A: Freeze the base model and train small low-rank matrices added to some layers.
+Q: What is QLoRA?
+A: LoRA on top of a base model quantised to 4 bits, so big models fine-tune on one GPU.
+Q: Prefill vs decode?
+A: Prefill processes the prompt in parallel; decode generates one token at a time and is memory-bound.
+Q: Why does continuous batching raise throughput?
+A: New requests join the batch as soon as others finish, so the GPU is never idle waiting for the slowest one.
+```
 
 ## Check yourself
 

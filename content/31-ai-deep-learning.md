@@ -4,11 +4,30 @@ title: Deep learning
 minutes: 60
 ---
 
+> [!goal]
+> You understand a neural network from the inside: neurons, layers, forward pass, loss, backpropagation and the training loop, can write it in PyTorch, and know which architecture fits images, sequences and text.
+
 A neural network is a stack of simple layers whose weights are adjusted by gradient descent until its outputs match the examples. Deep learning wins where the input is raw and high-dimensional: images, audio, text. This lesson builds a network from nothing, then shows the same thing in PyTorch and the main architectures.
 
 ## From one neuron to a network
 
 A **neuron** computes a weighted sum of its inputs plus a bias, then applies an **activation function**. A **layer** is many neurons side by side, which is a matrix multiplication: `y = f(W·x + b)`. A network stacks layers so that later ones combine the patterns found by earlier ones.
+
+```diagram
+title: A small network: forward pass and learning
+flow: right
+Inputs [user]: Numbers describing one example, such as pixel values.
+Hidden layer [hot]: Each neuron computes a weighted sum plus bias, then a non-linearity such as ReLU.
+Output: Scores, turned into probabilities with softmax.
+Loss [db]: One number for how wrong the prediction is, e.g. cross-entropy.
+Inputs -> Hidden layer: weights W1
+Hidden layer -> Output: weights W2
+Output -> Loss: compare with the label
+Loss --> Hidden layer: backprop, gradients | The chain rule sends blame back through every layer, and the optimiser nudges each weight.
+```
+
+> [!analogy]
+> Each neuron is a tiny voter that weighs a few clues and shouts if the total is high enough. Stacking layers lets later voters listen to earlier ones, so the network builds edges into shapes and shapes into faces.
 
 Why activation functions are essential: without them, stacked layers collapse into a single linear function, no matter how many you stack. The non-linearity is what lets a network learn curves.
 
@@ -83,6 +102,18 @@ Those four numbered steps are the whole of deep learning. Frameworks automate st
 | Residual connection | Add a layer's input to its output so gradients flow through very deep networks |
 | Vanishing or exploding gradients | Gradients shrink or grow through many layers. Fixed by ReLU, normalisation, residual connections, gradient clipping |
 | Early stopping | Stop when validation loss stops improving |
+
+````steps
+title: One pass of the training loop
+### Take a batch
+Grab, say, 64 examples. Batches make the GPU efficient and the gradient less noisy than one example at a time.
+### Forward
+Run them through the network to get predictions, then compute the loss.
+### Backward
+`loss.backward()` computes the gradient of the loss with respect to every weight.
+### Step and reset
+`optimizer.step()` updates the weights, `optimizer.zero_grad()` clears the gradients. After every batch in the data is seen once, that is one **epoch**.
+````
 
 ## The same thing in PyTorch
 
@@ -204,6 +235,22 @@ net.fc = nn.Linear(net.fc.in_features, 2)      # new head for two classes: OK / 
 ## Hardware and efficiency
 
 GPUs run large matrix multiplications in parallel, giving speed-ups of ten to a hundred times over a CPU. What to know: CUDA (NVIDIA's GPU programming layer that PyTorch uses), GPU memory limits and what sets them (model size, batch size, input size), **mixed-precision** training (16-bit floats for speed and memory), **gradient accumulation** to simulate a larger batch, and exporting to ONNX for faster inference on servers and edge devices.
+
+> [!trend]
+> Transformers have spread from text to vision, audio and video, and most new vision systems start from a large pretrained model and fine-tune it. In PyTorch 2, `torch.compile` speeds up training and inference with one line, and low-precision formats (bf16, FP8, and FP4 on the newest GPUs) cut memory and cost.
+
+```cards
+Q: Why do neural networks need non-linear activations?
+A: Without them, stacked layers collapse into one linear function.
+Q: What does backpropagation compute?
+A: The gradient of the loss with respect to every weight, using the chain rule.
+Q: Batch, epoch, iteration?
+A: Batch: examples per step. Iteration: one step. Epoch: one pass over all the data.
+Q: Which architecture for images, classically?
+A: Convolutional networks (CNNs); vision transformers are now common too.
+Q: Small dataset of 500 images. Train from scratch?
+A: No. Transfer learning: fine-tune a pretrained model.
+```
 
 ## Check yourself
 

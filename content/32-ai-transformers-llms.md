@@ -4,7 +4,27 @@ title: Transformers and large language models
 minutes: 60
 ---
 
+> [!goal]
+> You can explain how an LLM works end to end: tokens, embeddings, attention, the transformer block, pretraining and alignment, and generation with temperature, and use that to reason about cost, context limits and hallucinations.
+
 A large language model does one thing: given a sequence of tokens, it outputs a probability for every possible next token. Chat, code generation, tool use and reasoning are all built by repeating that step. This lesson opens the box: tokens, embeddings, attention, training and generation, with small runnable versions of each.
+
+```diagram
+title: How an LLM turns your text into the next token
+flow: right
+Text [user]: The cat sat on the
+Tokens: Integer IDs from the tokenizer, about 4 characters each in English.
+Embeddings: Each ID becomes a vector, plus position information.
+Transformer blocks [hot]: Dozens of layers of attention and feed-forward networks. Each token gathers context from earlier tokens.
+Probabilities [db]: A score for every token in the vocabulary. mat might get 0.4.
+Next token: Sampled using temperature and top-p, appended, and the loop runs again.
+Text -> Tokens: tokenize
+Tokens -> Embeddings: look up
+Embeddings -> Transformer blocks: N layers
+Transformer blocks -> Probabilities: softmax
+Probabilities -> Next token: sample
+Next token --> Tokens: append and repeat | One forward pass per generated token, which is why output tokens cost more time than input.
+```
 
 ## Step 1: text becomes tokens
 
@@ -53,6 +73,9 @@ Each token ID is looked up in an **embedding table** to get a vector of hundreds
 ## Step 3: attention
 
 Self-attention lets each token gather information from the others. For every token the model computes three vectors: a **query** (what am I looking for?), a **key** (what do I offer?) and a **value** (what do I pass on?). The match between one token's query and every token's key decides how much of each value flows to it.
+
+> [!analogy]
+> In "The animal did not cross the street because **it** was too tired", attention is how "it" asks every earlier word "are you what I refer to?". Each word offers a **key** (what I am), the asker brings a **query** (what I am looking for), and matching pairs pass along their **value** (my meaning). "animal" answers loudest.
 
 ```
 Attention(Q, K, V) = softmax(Q · Kᵀ / √d) · V
@@ -107,6 +130,18 @@ Model size is described by its number of **parameters** (weights): from under a 
 1. **Pretraining**: predict the next token over an enormous body of text. No human labels are needed because the text is its own answer key. Grammar, facts, code and reasoning patterns are learned as a side effect of getting better at prediction.
 2. **Instruction tuning**: fine-tune on prompt-and-response examples so the model follows instructions and holds a conversation.
 3. **Preference and safety training**: methods such as reinforcement learning from human feedback shape helpfulness, tone and refusals.
+
+````steps
+title: From a pile of text to a helpful assistant
+### Pretraining
+Predict the next token on trillions of tokens of web text, books and code. The model learns language, facts and patterns, but is not yet helpful.
+### Supervised fine-tuning
+Train on curated examples of instructions and good answers, so the model learns the assistant format.
+### Preference tuning
+People (or models) compare two answers; RLHF or DPO pushes the model toward the preferred one: helpful, honest, harmless.
+### Reinforcement learning on reasoning
+Reward correct final answers on maths and code problems that can be checked automatically. The model learns to think step by step before answering, which is what "reasoning models" add.
+````
 
 The smallest possible "language model" is a table of which word follows which. It shows the principle of learning from next-word statistics:
 
@@ -208,6 +243,22 @@ Use a low temperature for extraction, classification and code; a higher one for 
 | Embedding and reranking models | Encoder models | Turn text into vectors for search; not for generation |
 
 Model names and rankings change every few months. Choose by testing candidates on your own task with your own evaluation set, not by leaderboard position.
+
+> [!trend]
+> **Reasoning models** that spend extra tokens thinking before they answer are now standard, trained with reinforcement learning on verifiable rewards, an approach made widely known by DeepSeek-R1 ([paper](https://arxiv.org/abs/2501.12948)). Mixture-of-experts architectures, which activate only part of the network per token, power many frontier and open-weight models, and context windows of hundreds of thousands to a million tokens are common.
+
+```cards
+Q: Roughly how many tokens is 1,000 English words?
+A: About 1,300 to 1,500.
+Q: What do query, key and value do in attention?
+A: The query is matched against keys to get weights; the output is the weighted sum of values.
+Q: Temperature 0 vs 1?
+A: 0 is nearly deterministic (most likely token); higher values sample more varied tokens.
+Q: Why do LLMs hallucinate?
+A: They generate plausible next tokens, not verified facts. Ground them with retrieval and ask for sources.
+Q: Why does a long prompt cost money even if the answer is short?
+A: Every input token is processed by every layer; you pay per input and output token.
+```
 
 ## Check yourself
 
