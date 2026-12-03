@@ -87,6 +87,7 @@ body::before {
 .nav-stat { background: var(--raised); border-color: var(--glass-line); }
 .bar, .rows .row .track, .meter .track { background: color-mix(in srgb, var(--ink) 10%, transparent); }
 .bar > span, .rows .row .fill, #read-progress { background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+.runbox .bar > span { background: none; }   /* the Python Lab code-box header is also called .bar: keep its label plain text */
 #read-progress { height: 3px; border-radius: 0 3px 3px 0; }
 
 /* Buttons and inputs: pills of glass */
