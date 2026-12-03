@@ -140,5 +140,71 @@
     box.addEventListener('input', calc); calc();
   };
 
+  /* ---------- system design: beginner simulators ---------- */
+  function num(n) { return n >= 1e9 ? (n / 1e9).toFixed(n >= 1e10 ? 0 : 1) + ' billion' : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + ' million' : n >= 1e3 ? Math.round(n).toLocaleString() : (n >= 10 ? Math.round(n) : n.toFixed(1)) + ''; }
+  function bytes(n) { var u = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'], i = 0; while (n >= 1000 && i < u.length - 1) { n /= 1000; i++; } return (n >= 100 ? Math.round(n) : n.toFixed(1)) + ' ' + u[i]; }
+  function dur(min) { if (min < 1) return Math.round(min * 60) + ' seconds'; if (min < 120) return Math.round(min) + ' minutes'; if (min < 2880) return (min / 60).toFixed(1) + ' hours'; return (min / 1440).toFixed(1) + ' days'; }
+
+  SIMS['scale-lab'] = function (box) {
+    var id = 'sl' + (uid++);
+    var STAGES = [
+      [0, 'A web app and a database', 'Where everyone starts: both on one machine. Cheap, simple, easy to debug.'],
+      [1e3, 'Database on its own server', 'App and data stop fighting over memory and CPU. Nightly backups.'],
+      [1e4, 'Load balancer + 2 app servers', 'Stateless app servers behind a load balancer, so one can die or be updated without downtime.'],
+      [1e5, 'Cache and CDN', 'Redis keeps hot reads off the database; a CDN serves images and scripts near users.'],
+      [1e6, 'Read replicas + queue', 'Replicas take most reads; slow work (emails, images) moves to a queue and workers.'],
+      [1e7, 'Sharding + autoscaling', 'One primary can no longer take every write: data is split across shards. Servers scale with traffic.'],
+      [1e8, 'Multiple regions', 'Copies of the system on several continents for latency and to survive a whole region failing.']];
+    var NEXT = ['The single machine runs out of memory or a crash takes everything down.', 'Traffic spikes overload the one app server, and every deploy causes downtime.', 'The database is hit by the same popular reads again and again.', 'Read traffic outgrows the database, and slow tasks make requests time out.', 'Writes outgrow one database primary; tables become too large for one machine.', 'Users far away see high latency, and one region going down is a full outage.', 'You are at the scale of the largest products. The work is now cost, efficiency and many teams.'];
+    box.innerHTML = '<h3>Simulator: what does your system need at this size?</h3>' +
+      '<label for="' + id + '">Daily active users</label><input id="' + id + '" type="range" min="2" max="9" step="0.1" value="4">' +
+      '<p class="big"></p><dl class="kv"></dl><ul class="stack"></ul><p class="note"></p>';
+    function calc() {
+      var dau = Math.pow(10, Number(q(box, '#' + id).value)), perDay = dau * 30, avg = perDay / 86400, writes = avg * 0.1;
+      q(box, '.big').textContent = num(dau) + ' daily active users';
+      q(box, '.kv').innerHTML = '<dt>Requests per second (average)</dt><dd>' + num(avg) + '</dd><dt>Requests per second (peak, 3x)</dt><dd>' + num(avg * 3) + '</dd><dt>Writes per second</dt><dd>' + num(writes) + '</dd><dt>New data per year (1 KB per write)</dt><dd>' + bytes(writes * 86400 * 365 * 1000) + '</dd>';
+      var k = 0;
+      q(box, '.stack').innerHTML = STAGES.map(function (st, i) { var on = dau >= st[0]; if (on) k = i; return '<li class="' + (on ? 'on' : '') + '"><b>' + st[1] + '</b>' + st[2] + '</li>'; }).join('');
+      q(box, '.note').innerHTML = '<b>What breaks next:</b> ' + NEXT[k] + ' (Assumes 30 requests per user per day, 10% writes.)';
+    }
+    box.addEventListener('input', calc); calc();
+  };
+
+  SIMS['cache-lab'] = function (box) {
+    var p = 'cl' + (uid++);
+    var f = [['rps', 'Requests per second', 5000], ['cache', 'Cache lookup, ms', 1], ['db', 'Database query, ms', 20], ['cap', 'Database can handle, requests/s', 1500]];
+    box.innerHTML = '<h3>Simulator: how a cache changes speed and load</h3><div class="row">' + f.map(function (x) { return '<label for="' + p + x[0] + '">' + x[1] + ' <input id="' + p + x[0] + '" type="number" min="0" value="' + x[2] + '"></label>'; }).join('') + '</div>' +
+      '<label for="' + p + 'hit">Cache hit ratio: <b class="hv"></b></label><input id="' + p + 'hit" type="range" min="0" max="99" value="80">' +
+      '<p>Average response time: <b class="lat"></b></p><div class="gauge"><i class="g1"></i></div>' +
+      '<p>Database load: <b class="load"></b></p><div class="gauge"><i class="g2"></i></div><p class="note"></p>';
+    function v(k) { return Number(q(box, '#' + p + k).value) || 0; }
+    function calc() {
+      var h = v('hit') / 100, lat = v('cache') + (1 - h) * v('db'), load = v('rps') * (1 - h), pct = v('cap') ? load / v('cap') * 100 : 0;
+      q(box, '.hv').textContent = Math.round(h * 100) + '%';
+      q(box, '.lat').textContent = lat.toFixed(1) + ' ms (without a cache: ' + v('db') + ' ms)';
+      q(box, '.load').textContent = Math.round(load).toLocaleString() + ' requests/s, ' + Math.round(pct) + '% of what it can handle';
+      q(box, '.g1').style.width = Math.min(100, v('db') ? lat / (v('cache') + v('db')) * 100 : 0) + '%';
+      var g2 = q(box, '.g2'); g2.style.width = Math.min(100, pct) + '%'; g2.className = pct > 100 ? 'g2 hot' : 'g2';
+      q(box, '.note').textContent = pct > 100 ? 'Overloaded: the database cannot keep up. Raise the hit ratio, add read replicas, or both.' :
+        'Every miss costs a cache lookup plus a database query. Going from 90% to 99% hits cuts database load ten times.';
+    }
+    box.addEventListener('input', calc); calc();
+  };
+
+  SIMS['availability'] = function (box) {
+    var p = 'av' + (uid++);
+    box.innerHTML = '<h3>Simulator: availability of a chain of services</h3><p>A request passes through every part in the chain; it fails if any part is down. Copies of a part fail only if all copies fail at once.</p>' +
+      '<div class="row"><label for="' + p + 'n">Parts in the chain <input id="' + p + 'n" type="number" min="1" max="10" value="3"></label>' +
+      '<label for="' + p + 'a">Each part up, % <input id="' + p + 'a" type="number" min="90" max="99.999" step="0.01" value="99.9"></label>' +
+      '<label for="' + p + 'k">Copies of each part <input id="' + p + 'k" type="number" min="1" max="4" value="1"></label></div><dl class="kv"></dl><p class="note"></p>';
+    function calc() {
+      var n = Math.max(1, Number(q(box, '#' + p + 'n').value) || 1), a = Math.min(100, Number(q(box, '#' + p + 'a').value) || 0) / 100, k = Math.max(1, Number(q(box, '#' + p + 'k').value) || 1);
+      var one = 1 - Math.pow(1 - a, k), all = Math.pow(one, n), down = (1 - all) * 525600;
+      q(box, '.kv').innerHTML = '<dt>One part (with its copies)</dt><dd>' + (one * 100).toFixed(4) + '%</dd><dt>The whole chain</dt><dd>' + (all * 100).toFixed(4) + '%</dd><dt>Expected downtime per year</dt><dd>' + dur(down) + '</dd><dt>Downtime per month</dt><dd>' + dur(down / 12) + '</dd>';
+      q(box, '.note').textContent = k === 1 ? 'Each extra part in the chain lowers availability. Try 2 copies of each part.' : 'Redundancy multiplies the chance of failure by itself: two 99.9% copies are down together only 0.0001% of the time.';
+    }
+    box.addEventListener('input', calc); calc();
+  };
+
   window.SIMS = SIMS;
 })();

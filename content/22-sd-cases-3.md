@@ -4,6 +4,24 @@ title: Worked designs 3: video streaming, ride hailing, file sync, payments, tic
 minutes: 85
 ---
 
+> [!level]
+> **Stage 3 of 3: Designing systems.** Lesson 10 of 12 in System design. Level: Advanced.
+
+> [!prereq]
+> Read **How to approach any design** first: every case follows its six steps.
+
+> [!tip]
+> **How to read a case study.** Do not just read it. For each one: (1) read the requirements, (2) close the page and sketch your own design for 5 to 10 minutes using the six-step method, (3) then read the worked design and compare. The gaps you find are exactly what to study next. Each case starts with a **Try first** prompt to help.
+
+| Case | Level | The core problem |
+| --- | --- | --- |
+| 11. Video streaming | Intermediate | Delivering huge files smoothly over changing networks |
+| 12. Ride hailing | Advanced | Matching moving drivers and riders in real time |
+| 13. File storage and sync | Advanced | Syncing large files across devices without re-uploading |
+| 14. Payment system | Advanced | Moving money exactly once, with an audit trail |
+| 15. Ticket booking | Intermediate | Two people wanting the same seat at the same moment |
+| 16. LLM chat product | Advanced | Retrieval, streaming and token cost at scale |
+
 > [!goal]
 > You can design video streaming, ride hailing, file sync, payments, ticket booking and an LLM chat product, each built around one hard problem: adaptive bitrate, geo search, chunk dedup, idempotent money movement, seat contention and token cost.
 
@@ -11,6 +29,12 @@ The last six designs add media pipelines, geospatial search, money, and AI workl
 
 ## 11. Video streaming (YouTube, Netflix)
 
+
+> [!think]
+> **Try first:** A 4K film is 20 GB and viewers are on everything from fibre to a train in a tunnel. How do you start playback in 2 seconds and never stall?
+
+> [!industry]
+> Netflix places its own caching servers (Open Connect) inside internet providers' networks, so most video bytes never cross the wider internet. YouTube transcodes every upload into many resolutions and codecs. Both use adaptive bitrate streaming, explained in this case.
 ### Requirements
 
 - **Functional**: upload a video; watch it smoothly on any device and connection; search and recommendations out of scope.
@@ -72,6 +96,12 @@ for i, speed in enumerate(network):
 
 ## 12. Ride hailing (Uber, Ola)
 
+
+> [!think]
+> **Try first:** A rider opens the app. How do you find the 10 nearest free drivers among 500,000 moving cars in under 100 ms?
+
+> [!industry]
+> Uber open-sourced **H3** (2018), a grid of hexagons covering the Earth, which it uses to index locations, match riders and drivers, and set surge prices by area. Location updates go to in-memory stores, never straight to the main database.
 ### Requirements
 
 - **Functional**: a rider requests a ride; nearby drivers are matched; both see live location; trip and fare are recorded.
@@ -159,6 +189,12 @@ print("after d5 moves        :", nearby(18.5210, 73.8570))
 
 ## 13. File storage and sync (Dropbox, Google Drive)
 
+
+> [!think]
+> **Try first:** You edit one paragraph of a 200 MB file. How does the sync client avoid uploading 200 MB again?
+
+> [!industry]
+> Dropbox moved most of its data from Amazon S3 to its own storage system, Magic Pocket, around 2016, because at its scale owning storage was cheaper. Block-level deduplication and delta sync, covered here, are why sync feels instant.
 ### Requirements
 
 - **Functional**: upload and download files; sync across devices; share; keep versions.
@@ -222,6 +258,12 @@ print("chunks stored in total:", len(block_store), "| v1 restores correctly:", d
 
 ## 14. Payment system
 
+
+> [!think]
+> **Try first:** The client times out and retries a payment. How do you make sure the customer is charged once, never twice and never zero times?
+
+> [!industry]
+> Stripe's API accepts an `Idempotency-Key` header on every request that creates money movement, the exact pattern in this case. India's UPI handles well over ten billion payments a month; real-time rails like it make idempotency, ledgers and reconciliation daily engineering concerns.
 ### Requirements
 
 - **Functional**: charge a customer through an external payment provider; refund; keep an exact record of every movement of money.
@@ -305,6 +347,12 @@ print("ledger balanced:", sum(l[1] for l in ledger) == sum(l[2] for l in ledger)
 
 ## 15. Ticket booking (BookMyShow, airline seats)
 
+
+> [!think]
+> **Try first:** Two people click seat 14C at the same moment. Only one may get it, and the other must find out at once. How?
+
+> [!industry]
+> Cinema, airline and event platforms all hold a seat for a few minutes during payment, then release it if payment fails. Big launches add a virtual waiting room in front so only a controlled number of buyers reach the seat map at once.
 ### Requirements
 
 - **Functional**: browse shows; view the seat map; select seats; pay; receive tickets.
@@ -388,6 +436,12 @@ print(db.execute("SELECT seat, status, held_by FROM seats").fetchall())
 
 ## 16. LLM chat product (a RAG assistant at scale)
 
+
+> [!think]
+> **Try first:** An answer costs a few cents and takes 5 to 20 seconds. How do you serve 10,000 users at once, keep costs predictable and never show a user a document they may not see?
+
+> [!industry]
+> Products such as ChatGPT, Claude, Gemini and enterprise assistants built on them all follow this shape: an LLM gateway in front of model providers, retrieval with permission filters, streaming responses and tracing of every step. Most companies building AI features today are building some version of this design.
 ### Requirements
 
 - **Functional**: users chat with an assistant that answers from the company's documents; responses stream; conversations are saved; sources are cited.

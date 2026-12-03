@@ -111,7 +111,8 @@
   }
   /* > [!plain] text   becomes a labelled callout box */
   var CALLOUTS = { plain: 'In plain words', why: 'Why it matters', analogy: 'Think of it like this', trend: 'What is new in 2026',
-    tip: 'Tip', warn: 'Common mistake', interview: 'In interviews', key: 'Key idea', goal: 'By the end of this lesson' };
+    tip: 'Tip', warn: 'Common mistake', interview: 'In interviews', key: 'Key idea', goal: 'By the end of this lesson',
+    industry: 'In the industry', think: 'Stop and think', prereq: 'Before you start', level: 'Where you are' };
   /* ```steps: "### Title" starts each step; the rest is ordinary Markdown */
   function renderSteps(code, bid) {
     var parts = [], cur = null, title = '';

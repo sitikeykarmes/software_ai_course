@@ -4,6 +4,12 @@ title: Architecture patterns: services, events, sagas and resilience
 minutes: 60
 ---
 
+> [!level]
+> **Stage 2 of 3: Building blocks.** Lesson 6 of 12 in System design. Here the "parts" are not machines but **ways of organising** a system: how services are split, how they talk, and how they survive each other's failures.
+
+> [!prereq]
+> Read **Caching, queues and background processing** and **Data at scale** first; sagas and the outbox pattern build on queues and transactions.
+
 > [!goal]
 > You can choose between a monolith and microservices, keep data consistent across services with sagas and the outbox, and make calls safe with timeouts, retries with jitter and circuit breakers.
 
@@ -30,6 +36,9 @@ Signs it is time to extract a service: one part needs to scale very differently;
 ### How to split: bounded contexts
 
 Split along business capabilities, not technical layers. In an e-commerce company: catalogue, ordering, payments, shipping, notifications. Each has its own model of the world and its own language. "Product" means a description and photos to the catalogue and a weight and dimensions to shipping. These are **bounded contexts**, from domain-driven design. A service boundary that follows one rarely needs to change with every feature.
+
+> [!think]
+> A food delivery company has one codebase and 80 engineers. Which three services would you split out first, and why those? (Typical answers: payments, because it needs strict security and audits; courier location tracking, because its traffic pattern is very different; search, because it uses a different datastore. Each has a clear owner and little shared data.)
 
 The rule that makes services independent: **each service owns its data**. No other service reads its tables directly. Sharing a database couples services as tightly as sharing code.
 
@@ -58,6 +67,9 @@ A chain of synchronous calls multiplies failure: if checkout calls pricing, whic
 ## Event-driven architecture
 
 Services publish **events**, facts about something that happened, such as `OrderPlaced`. Other services subscribe and react.
+
+> [!industry]
+> Event streams are the backbone of most large companies: an "order placed" event on Kafka is read independently by billing, notifications, analytics and fraud detection, so a new team can subscribe without asking the order team to change anything. LinkedIn created Kafka for exactly this, and Uber, Netflix and most banks run it at the centre of their systems.
 
 ```python run
 from collections import defaultdict
@@ -309,6 +321,9 @@ print(cb.call(dependency), "| state:", cb.state)
 ## Serverless
 
 Functions (AWS Lambda, Azure Functions, Google Cloud Functions) run on demand, scale to zero, and bill per invocation.
+
+> [!industry]
+> Architecture choices swing back and forth with cost and team size. Amazon's Prime Video monitoring team published in 2023 that moving one service from serverless functions and microservices to a single process cut its cost by about 90%, while Shopify keeps a large Ruby on Rails **modular monolith** with strict internal boundaries. The lesson: pick the simplest structure that your scale and team actually need.
 
 - **Suits**: event handlers (a file was uploaded, so make a thumbnail), scheduled jobs, webhooks, spiky or low-traffic APIs.
 - **Limits**: cold starts add latency; execution time is capped; no long-lived connections; local state does not persist; high steady traffic can cost more than servers; debugging is harder.

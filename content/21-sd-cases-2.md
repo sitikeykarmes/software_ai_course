@@ -4,6 +4,23 @@ title: Worked designs 2: chat, news feed, autocomplete, web crawler, flash sale
 minutes: 80
 ---
 
+> [!level]
+> **Stage 3 of 3: Designing systems.** Lesson 9 of 12 in System design. Level: Intermediate to advanced.
+
+> [!prereq]
+> Read **How to approach any design** first: every case follows its six steps.
+
+> [!tip]
+> **How to read a case study.** Do not just read it. For each one: (1) read the requirements, (2) close the page and sketch your own design for 5 to 10 minutes using the six-step method, (3) then read the worked design and compare. The gaps you find are exactly what to study next. Each case starts with a **Try first** prompt to help.
+
+| Case | Level | The core problem |
+| --- | --- | --- |
+| 6. Real-time chat | Intermediate | Routing a message to whichever server holds the recipient's connection |
+| 7. News feed | Advanced | Fan-out on write vs on read, and celebrities |
+| 8. Search autocomplete | Intermediate | Answering every keystroke in a few milliseconds |
+| 9. Web crawler | Intermediate | Crawling billions of pages politely and without repeats |
+| 10. Flash sale | Advanced | Selling limited stock to a sudden huge crowd without overselling |
+
 > [!goal]
 > You can design real-time chat, a news feed, typeahead, a web crawler and a flash sale, and explain the one core decision in each: connection routing, fan-out on write vs read, precomputed top-k, politeness, and protecting the stock count.
 
@@ -11,6 +28,12 @@ Five more designs. These involve real-time connections, fan-out to many users, a
 
 ## 6. Real-time chat (WhatsApp, Slack)
 
+
+> [!think]
+> **Try first:** Asha is connected to server 1 and Ravi to server 7. When Asha sends a message, how does server 1 know where Ravi is, and what if Ravi is offline?
+
+> [!industry]
+> WhatsApp famously served hundreds of millions of users with a small engineering team on Erlang servers holding huge numbers of open connections each. Slack and Discord deliver messages over WebSockets, and Discord has written about moving its message store from Cassandra to ScyllaDB as volume grew.
 ### Requirements
 
 - **Functional**: one-to-one and group messages (groups up to a few hundred); delivery when the recipient is offline; message history; sent, delivered and read receipts; online presence.
@@ -108,6 +131,12 @@ print("stored for meena to fetch on reconnect:", store["asha:meena"])
 
 ## 7. News feed (Twitter, Instagram)
 
+
+> [!think]
+> **Try first:** When a user with 50 million followers posts, would you copy the post into 50 million feeds right away? If not, what instead?
+
+> [!industry]
+> Twitter (now X) described a hybrid: fan-out on write for most accounts and merging celebrity posts at read time. Instagram, Facebook and LinkedIn feeds are now ranked by ML models over candidates gathered this way, so a modern feed design has a candidate stage and a ranking stage.
 ### Requirements
 
 - **Functional**: post; follow users; view a home feed of posts from the people you follow, newest or ranked.
@@ -186,6 +215,12 @@ read -> feed service -> feed cache IDs + celebrity merge -> hydrate posts (cache
 
 ## 8. Search autocomplete (typeahead)
 
+
+> [!think]
+> **Try first:** A user types "ip". You have 20 ms to show the 5 best completions out of 100 million past queries. What data structure, and where does it live?
+
+> [!industry]
+> Every search box from Google to Amazon to Flipkart does this. Real systems precompute suggestions offline from query logs, serve them from memory near users, and re-rank with personalisation and freshness signals.
 ### Requirements
 
 - **Functional**: as the user types, return the top 5 to 10 completions for the prefix, ranked by popularity.
@@ -250,6 +285,12 @@ for prefix in ("g", "gea", "gear ", "ga"):
 
 ## 9. Web crawler
 
+
+> [!think]
+> **Try first:** How would you fetch a billion pages a month without hitting any one website too often and without downloading the same page twice?
+
+> [!industry]
+> Search engines (Googlebot, Bingbot) run crawlers continuously. Common Crawl publishes an open crawl of billions of pages every month, which became a major source of training data for large language models.
 ### Requirements
 
 - **Functional**: starting from seed URLs, download pages, extract links, and continue; store content for indexing.
@@ -312,6 +353,12 @@ for page in crawl("https://a.example/"):
 
 ## 10. Flash sale (limited stock, huge demand)
 
+
+> [!think]
+> **Try first:** 10,000 phones go on sale at noon and 2 million people press Buy in the same second. How do you sell exactly 10,000, no more, without the site falling over?
+
+> [!industry]
+> Big sale events (Amazon Prime Day, Flipkart's Big Billion Days, concert ticket launches) are planned months ahead with load tests, virtual waiting rooms and pre-scaled capacity. Ticketmaster's 2022 Taylor Swift presale, which buckled under demand, is the well-known example of what happens when the crowd outgrows the design.
 ### Requirements
 
 - **Functional**: 10,000 units go on sale at noon; each user may buy one; show whether the purchase succeeded.
