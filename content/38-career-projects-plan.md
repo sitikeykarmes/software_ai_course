@@ -4,6 +4,9 @@ title: Projects and a study plan
 minutes: 30
 ---
 
+> [!goal]
+> You leave with six portfolio projects that prove real skills, a weekly study plan that fits beside a full-time job, and a clear test for when you are ready to apply.
+
 Three or four deep projects that you built, deployed, measured and can explain line by line are worth more than any number of certificates. Each project below is chosen to exercise specific modules of this course, and each can start on a laptop with only Python.
 
 ## Rules for every project
@@ -15,6 +18,9 @@ Three or four deep projects that you built, deployed, measured and can explain l
 - **Keep it in Git** with small commits and meaningful messages.
 - **Deploy it** somewhere reachable when you can.
 - **Workplace code is usually confidential.** Rebuild the idea on public or synthetic data for your portfolio, and describe the workplace version only in general terms.
+
+> [!tip]
+> A reviewer spends about two minutes on your repository. Put a one-paragraph summary, an architecture diagram, how to run it in one command, and **one number you measured** (p95 latency, recall@5, cost per answer) at the top of the README. Measured results are what separate a project from a tutorial copy.
 
 ## Project 1: a backend from scratch
 
@@ -96,6 +102,22 @@ Three or four deep projects that you built, deployed, measured and can explain l
 
 ## A study plan beside a full-time job
 
+
+```diagram
+title: The path through this course, about 6 to 9 months at 10 hours a week
+flow: right
+Python and DSA [user]: Weeks 1 to 8. Python in depth, then one DSA pattern a week with daily problems.
+CS and backend: Weeks 9 to 14. Build Project 1 alongside.
+System design [hot]: Weeks 15 to 20. One case study a week, out loud. Project 2.
+Shipping: Weeks 21 to 23. Docker, CI, cloud on your projects.
+AI engineering: Weeks 24 to 34. LLM APIs, RAG, agents, evals. Projects 3 and 4.
+Interviews [db]: Last 6 weeks. Mock interviews, resume, applications.
+Python and DSA -> CS and backend: then
+CS and backend -> System design: then
+System design -> Shipping: then
+Shipping -> AI engineering: then
+AI engineering -> Interviews: apply
+```
 This assumes 10 to 12 hours a week. Adjust the pace and keep the order.
 
 | Phase | Duration | Focus | Output |
@@ -131,6 +153,12 @@ You can, without notes:
 ## Presenting a non-software background
 
 An electronics degree with a digitalisation role in automotive operations is a real advantage for teams working on industrial AI, computer vision, IoT and manufacturing software, provided the resume shows engineering and not only coordination.
+
+> [!interview]
+> Treat your background as an advantage, not an apology. "I worked in manufacturing quality for four years, so I built a defect-classification pipeline with real factory images" is a story an interviewer remembers. Domain knowledge plus engineering skill is rarer than engineering skill alone.
+
+> [!trend]
+> Hiring in 2025-26 asks for engineers who can build **and** ship AI features: an LLM API, retrieval, evaluation and cost control on top of solid backend skills. Portfolios with a deployed, evaluated AI project (Projects 3 and 4) stand out far more than certificates.
 
 - Lead with what you personally built and measured.
 - Write each point as problem, what you did, and a result with a number.

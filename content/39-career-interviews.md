@@ -4,6 +4,9 @@ title: Interview preparation
 minutes: 40
 ---
 
+> [!goal]
+> You know every round of a software or AI engineering interview loop, what each one grades, and a routine and preparation schedule for each, from coding to behavioural.
+
 Software and AI engineering interviews test a known set of things in a known set of rounds. This lesson describes each round, how it is graded, and how to prepare, with the questions that come up most.
 
 ## The rounds
@@ -18,6 +21,24 @@ Software and AI engineering interviews test a known set of things in a known set
 | AI engineering rounds | Design a RAG system or an agent; how to evaluate it; reducing hallucination, cost, latency | The [AI module](#ai-llm-apis) from LLM APIs onward |
 | Machine learning rounds | Bias and variance, metrics, leakage, a modelling case study | [Classical ML](#ai-classical-ml), [Deep learning](#ai-deep-learning) |
 | Behavioural | Conflict, failure, ownership, why this role | Five prepared stories |
+
+```diagram
+title: A typical interview loop
+flow: right
+Recruiter call [user]: Fit, salary range, timeline. Prepare a 60-second story of who you are.
+Online assessment: One or two timed coding problems.
+Coding rounds [hot]: Data structures and algorithms, talking through your thinking.
+System design: Senior and mid-level roles. Design a system in 45 minutes.
+Domain round: AI engineering, ML or backend depth, depending on the role.
+Behavioural: Past situations in STAR form.
+Offer [db]: Negotiate politely, with competing data if you have it.
+Recruiter call -> Online assessment: then
+Online assessment -> Coding rounds: then
+Coding rounds -> System design: onsite
+System design -> Domain round: onsite
+Domain round -> Behavioural: onsite
+Behavioural -> Offer: decision
+```
 
 ## The coding round
 
@@ -40,6 +61,18 @@ A candidate who reaches a working solution while explaining clearly usually beat
 5. **Write the code**, speaking as you go.
 6. **Trace it** on your example. Check empty input, one element, and the largest case.
 7. **State time and space complexity.** Mention what you would do with more time.
+
+````steps
+title: The routine, applied to "two sum"
+### Restate and ask
+"So I return the indices of two numbers that add up to target. Can there be duplicates? Is there always exactly one answer?"
+### Example and brute force
+Walk through [2, 7, 11, 15] with target 9. State the brute force: try every pair, O(n²).
+### Optimise out loud
+"For each number I need target minus it. A hash map from value to index answers that in O(1), so one pass, O(n) time and space."
+### Code, then test
+Write it cleanly, then trace the example by hand and try edge cases: empty list, negative numbers, the same element twice.
+````
 
 ### A preparation schedule
 
@@ -166,6 +199,9 @@ If you used an AI assistant to write part of a project, make sure you can explai
 
 Prepare five stories in the **STAR** shape: the **S**ituation, your **T**ask, the **A**ction you took, the **R**esult with a number where possible.
 
+> [!tip]
+> **STAR**: Situation (one sentence), Task (your responsibility), Action (most of the answer, in "I", not "we"), Result (a number if possible, and what you learned). Prepare six stories that between them cover conflict, failure, leadership, a tight deadline, a hard technical problem and helping someone.
+
 | Theme | A question it answers |
 | --- | --- |
 | A technical challenge you solved | "Tell me about a hard problem." |
@@ -192,6 +228,22 @@ Speak about what **you** did, not what "we" did. Have a clear, honest answer for
 - When stuck, say what you are considering and why it does not work yet. Hints are normal and using one well counts for you.
 - If you do not know something, say so, then reason towards an answer from what you do know.
 - Ask questions at the end: about the team's work, the on-call load, how they evaluate their AI features, what a successful first six months looks like.
+
+> [!trend]
+> Some companies now allow, or even require, an AI assistant in one coding round and grade how you guide and check it, while others keep strict no-AI rounds; ask the recruiter which format to expect. AI engineering roles add rounds on RAG design, evals and LLM cost and latency trade-offs (see lessons 33-37).
+
+```cards
+Q: What are interviewers grading in a coding round besides correctness?
+A: Communication, problem solving approach, code quality and testing.
+Q: First thing to do when given a problem?
+A: Restate it and ask clarifying questions about inputs, edge cases and constraints.
+Q: STAR stands for?
+A: Situation, Task, Action, Result.
+Q: How long should your "tell me about yourself" be?
+A: About 60 to 90 seconds: background, what you build now, why this role.
+Q: Stuck in a coding round. What should you do?
+A: Say what you are thinking, try a brute force or a small example, and ask for a hint if needed.
+```
 
 ## Check yourself
 
