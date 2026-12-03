@@ -4,11 +4,20 @@ title: Complexity, arrays and strings: two pointers, sliding window, prefix sums
 minutes: 75
 ---
 
+> [!goal]
+> You can estimate the Big-O of any loop you write, know which complexity a given input size allows, and solve array problems with two pointers, a sliding window or prefix sums instead of nested loops.
+
 Data structures and algorithms is the study of how to store data so that the operations you need are fast. This lesson gives you the measuring tool, Big-O, and then the three array techniques that solve a large share of interview problems.
 
 ## Big-O: measuring growth
 
 Big-O describes how the number of steps grows as the input size n grows. It ignores constants and small terms because at large n only the growth rate matters.
+
+> [!analogy]
+> Big-O is about how work grows, not how long it takes today. Looking for a name in a phone book page by page is O(n): twice the book, twice the work. Opening it in the middle and halving each time is O(log n): twice the book costs just **one** extra step. For a million names that is the difference between a million looks and twenty.
+
+> [!tip]
+> A fast rule for interviews: a computer does roughly 10⁸ simple steps per second. So n = 10⁵ allows O(n log n) but not O(n²); n = 20 even allows O(2ⁿ). Read the input limits first; they tell you which algorithm the problem expects.
 
 | Big-O | Name | Steps for n = 1,000 | Steps for n = 1,000,000 | Typical cause |
 | --- | --- | --- | --- | --- |
@@ -81,6 +90,18 @@ Real use: arrays are underneath almost everything, from image pixels and embeddi
 ## Pattern 1: two pointers
 
 Use two indexes that move through the array instead of a nested loop. It applies when the array is sorted, or when you compare items from both ends, or when a slow pointer writes and a fast pointer reads.
+
+````steps
+title: Two pointers on a sorted array: find a pair that sums to 10 in [1, 3, 4, 6, 8, 11]
+### Start at both ends
+`left` points at 1, `right` at 11. Their sum is 12.
+### Too big: move right inward
+12 > 10. Any pair using 11 would be even bigger with a larger left value, so 11 can never be part of the answer. Move `right` to 8.
+### Too small: move left inward
+1 + 8 = 9 < 10. Any pair using 1 is too small with every remaining right value, so drop 1. Move `left` to 3.
+### Found it
+3 + 8 = 11, too big, move `right` to 6. Then 3 + 6 = 9, too small, move `left` to 4. Now 4 + 6 = **10**. Each step threw away one element for good, so the whole scan is O(n) instead of the O(n²) of trying every pair.
+````
 
 ### Example: pair with a given sum in a sorted array
 
@@ -176,6 +197,9 @@ print(three_sum([-1, 0, 1, 2, -1, -4]))
 
 For questions about a contiguous run (subarray or substring): "longest", "shortest", "maximum sum of size k". Keep a window `[left, right]`, extend the right edge one step at a time, and shrink from the left when the window breaks a rule. Each element enters and leaves once, so the total is O(n).
 
+> [!analogy]
+> A sliding window is a camera panning along a row of people: each step one person enters the frame on the right and one leaves on the left. You update the running total with those two changes instead of recounting everyone in the frame.
+
 ### Fixed-size window: maximum sum of k consecutive readings
 
 ```python run
@@ -231,6 +255,16 @@ The template: grow right; while the window is invalid (or valid, for "shortest" 
 ## Pattern 3: prefix sums
 
 Precompute running totals so that any range sum becomes one subtraction. `prefix[i]` holds the sum of the first i items, so `sum(nums[a:b]) = prefix[b] - prefix[a]`.
+
+```diagram
+title: Prefix sums turn any range sum into one subtraction
+flow: right
+Array: [3, 1, 4, 1, 5, 9]: the input. Question: what is the sum of positions 2 to 4?
+Prefix [hot]: [0, 3, 4, 8, 9, 14, 23]: prefix[i] is the sum of the first i items. Built once in O(n).
+Answer: prefix[5] - prefix[2] = 14 - 4 = 10, which is 4 + 1 + 5. Every later query costs O(1).
+Array -> Prefix: one pass, running total
+Prefix -> Answer: subtract two entries
+```
 
 ```python run
 def build_prefix(nums):
@@ -332,6 +366,22 @@ Interval merging appears in calendar apps (free and busy slots), machine downtim
 4. **Look for the pattern**: sorted input suggests two pointers or binary search; "contiguous" suggests a window or prefix sums; "seen before" suggests a hash map.
 5. **Write the code**, talking through it.
 6. **Trace** it on your example, then state time and space complexity.
+
+> [!trend]
+> Coding interviews are changing shape, not disappearing. Some large companies now run a round where you may use an AI assistant and are graded on how you specify the problem, test the output and catch its mistakes; others keep classic no-AI rounds alongside ([what changed in 2026](https://levelop.dev/blog/google-coding-interviews-in-2026-what-changed-and-what-didnt)). Both reward the same skill this lesson trains: seeing the pattern and the complexity before writing code.
+
+```cards
+Q: A loop inside a loop over the same array of n items. Complexity?
+A: O(n²).
+Q: n can be 200,000. Which complexities are acceptable?
+A: O(n) or O(n log n). O(n²) would be about 4 × 10¹⁰ steps, far too slow.
+Q: The question asks for the longest substring with some property. Which pattern?
+A: A sliding window: grow the right edge, shrink the left edge while the window breaks the rule.
+Q: You must answer many "sum of range i..j" queries on a fixed array. What do you build first?
+A: A prefix-sum array, so each query is prefix[j+1] - prefix[i].
+Q: Two pointers needs what property of the input, usually?
+A: Sorted order (or a structure where moving a pointer rules out a whole set of answers).
+```
 
 ## Check yourself
 

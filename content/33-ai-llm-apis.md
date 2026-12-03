@@ -4,6 +4,9 @@ title: Building with LLM APIs: prompts, context, structured output, tools
 minutes: 60
 ---
 
+> [!goal]
+> You can call an LLM API well: structure messages, write clear prompts, engineer the context, get reliable structured output, let the model call your functions, stream the answer, and handle cost, retries and limits in production.
+
 Building on an LLM means sending a list of messages and getting text or a structured action back. The engineering skill is deciding what goes into that list, forcing the output into a shape your code can trust, and handling cost, latency and failure. So that every example runs without an API key, this lesson uses a small fake model with the same interface; the real call is shown beside it.
 
 ## The chat API shape
@@ -90,6 +93,9 @@ Summary: The air conditioning stopped cooling one week after service. The custom
 ## Context engineering
 
 Prompting is one message. Context engineering is managing everything in the window across a long task: system instructions, tool definitions, retrieved documents, conversation history, tool results, memory notes.
+
+> [!analogy]
+> The model is a brilliant new colleague with no memory of yesterday. Everything it knows about your task is what you put on its desk right now: instructions, examples, the relevant documents, the conversation so far. Context engineering is choosing what goes on that desk, and keeping the clutter off.
 
 - **Relevance beats volume**. Irrelevant text lowers quality and raises cost.
 - **History management**: keep recent turns verbatim, summarise older ones, drop stale tool outputs.
@@ -188,6 +194,21 @@ Method names differ between providers and SDK versions; the pattern is the same 
 ## Tool calling
 
 A model cannot run code or fetch data. With **tool calling** (also called function calling) you describe functions; the model replies with the name and arguments of one it wants; **your code** runs it and sends the result back; the model continues. This loop is the basis of every agent.
+
+```diagram
+title: The tool-calling loop
+flow: right
+Your code [user]: Sends the messages plus tool definitions: name, description and a JSON schema for the arguments.
+Model [hot]: Reads everything and either answers or asks for a tool call with arguments.
+Tool call: A request such as get_weather(city="Pune"). The model never runs anything itself.
+Your function [db]: Your code validates the arguments and runs the real function.
+Final answer: The model answers in plain text once it has what it needs.
+Your code -> Model: messages and tools
+Model -> Tool call: wants data
+Tool call -> Your function: validate and execute
+Your function --> Model: result appended, ask again | Loop until a final answer, with a cap on steps.
+Model -> Final answer: done
+```
 
 ```python run
 import json
@@ -316,6 +337,22 @@ print(f"route 80% of traffic to the small model: ${(0.8 * small + 0.2 * big) * r
 ```
 
 Check each provider's pricing page for real numbers; the arithmetic is what matters.
+
+> [!trend]
+> **Context engineering**, deciding exactly what goes into the context window and in what order, has replaced clever prompt wording as the main skill. Providers now offer **prompt caching** (reused prefixes cost a fraction and return faster), native **structured outputs** that guarantee valid JSON for a schema, and batch APIs at about half price for work that can wait.
+
+```cards
+Q: What goes in the system message?
+A: Stable instructions: role, rules, output format. User content goes in user messages.
+Q: Who executes a tool call?
+A: Your code. The model only proposes the call and its arguments.
+Q: Two ways to get reliable JSON?
+A: Native structured output with a schema, and validating with Pydantic and retrying on failure.
+Q: Why stream responses?
+A: Users see the first words in under a second instead of waiting for the whole answer.
+Q: Which errors should you retry, and how?
+A: 429 and 5xx, with exponential backoff and jitter; not 400s.
+```
 
 ## Check yourself
 

@@ -4,6 +4,9 @@ title: Cloud computing
 minutes: 45
 ---
 
+> [!goal]
+> You can map common needs to cloud services on AWS, GCP and Azure, lay out a VPC with public and private subnets, write least-privilege IAM, choose between VMs, containers and serverless, and keep the bill and the blast radius small.
+
 A cloud provider rents you computing resources by the hour or by the request, so you can start small, grow on demand and pay for what you use. Learn one provider well. AWS has the largest job market; Azure is common in large enterprises; Google Cloud is strong in data and AI. The concepts transfer directly between them.
 
 ## Service models
@@ -14,6 +17,9 @@ A cloud provider rents you computing resources by the hour or by the request, so
 | PaaS / managed containers | Application and configuration | OS, scaling, patching | App Runner, Cloud Run, Azure App Service |
 | FaaS (serverless functions) | Function code | Everything else | Lambda, Azure Functions |
 | SaaS | Nothing | Everything | Gmail, Salesforce |
+
+> [!analogy]
+> Pizza as a service. **On-premises**: make it at home from scratch. **IaaS** (VMs): a rented kitchen, you still cook. **PaaS** (App Engine, Cloud Run): takeaway, you just set the table. **SaaS** (Gmail): you eat at the restaurant.
 
 Moving down the table you give up control and gain time. A small team should use the most managed option that meets its needs.
 
@@ -48,6 +54,20 @@ A **region** is a geographic area, such as Mumbai (`ap-south-1`). Each region ha
 - **Security groups** are firewalls attached to resources. They list which sources may reach which ports.
 - A **NAT gateway** lets machines in private subnets make outbound calls (updates, external APIs) without being reachable from outside.
 
+```diagram
+title: A standard VPC layout
+flow: right
+Internet [user]: Users and the outside world.
+Load balancer: In a public subnet; the only thing with a public address.
+App servers [hot]: In private subnets across two availability zones. No public IPs.
+Database [db]: In private subnets; its security group allows only the app servers.
+NAT gateway [ext]: Lets private servers make outbound calls (updates, APIs) without being reachable.
+Internet -> Load balancer: HTTPS 443
+Load balancer -> App servers: port 8000
+App servers -> Database: port 5432
+App servers --> NAT gateway: outbound only
+```
+
 The standard three-tier layout:
 
 ```
@@ -65,6 +85,9 @@ Nothing but the load balancer is exposed. Each layer accepts traffic only from t
 ## Identity and access management
 
 IAM answers "who can do what to which resource".
+
+> [!key]
+> Least privilege: every person, service and CI job gets only the permissions it needs, on only the resources it needs. Prefer short-lived role credentials (instance roles, workload identity, OIDC from CI) over long-lived access keys, which leak.
 
 - **Users** are people, ideally signing in through single sign-on with multi-factor authentication.
 - **Roles** are identities for services, with temporary credentials. A virtual machine or function assumes a role; no access keys are stored in code or on disk.
@@ -208,6 +231,22 @@ Every provider publishes the same five or six pillars. Use them to review any de
 - Enable multi-factor authentication on the root account and do not use it for daily work.
 - Never commit access keys. Use roles.
 - Do not make storage buckets public unless they hold only public content.
+
+> [!trend]
+> Cloud spending is now dominated by AI workloads, so GPU capacity, reserved commitments and FinOps practices are part of everyday engineering. CI systems log in to clouds with short-lived **OIDC** tokens instead of stored keys. In infrastructure as code, **OpenTofu** (the open-source Terraform fork under the Linux Foundation) is a common alternative to Terraform, and Pulumi lets you write infrastructure in Python.
+
+```cards
+Q: Region vs availability zone?
+A: A region is a geographic area; AZs are separate data centres inside it. Spread across AZs for availability.
+Q: Public vs private subnet?
+A: Public has a route to the internet gateway; private does not and reaches out only through NAT.
+Q: Best way for CI to deploy to the cloud without long-lived keys?
+A: OIDC federation: the CI job exchanges its signed token for a short-lived role.
+Q: When is serverless (functions) a poor fit?
+A: Long-running, steady high traffic or latency-sensitive work with cold starts; containers are often cheaper there.
+Q: Why infrastructure as code?
+A: Reviewable, repeatable, versioned infrastructure instead of clicking in a console.
+```
 
 ## Check yourself
 

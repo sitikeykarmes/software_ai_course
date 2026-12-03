@@ -4,11 +4,20 @@ title: Authentication and authorization
 minutes: 55
 ---
 
+> [!goal]
+> You can store passwords safely, explain sessions vs JWTs, describe the OAuth login flow, design role-based access checks, and name the attacks each defence stops.
+
 Authentication answers "who are you?". Authorization answers "what may you do?". Most serious security incidents in web applications come from getting the second one wrong, so this lesson covers both with working code.
+
+> [!plain]
+> **Authentication** answers "who are you?" (logging in). **Authorization** answers "what may you do?" (checking permissions on every request). Mixing them up is the most common cause of security bugs in APIs.
 
 ## Storing passwords
 
 Never store passwords, and never encrypt them. Store a **slow, salted hash**.
+
+> [!analogy]
+> Hashing a password is like putting it through a meat grinder: easy to make mince, impossible to rebuild the steak. A **salt** is a random spice added per user, so two people with the same password get different mince and one precomputed table cannot crack everyone. A **slow** hash (Argon2id, bcrypt) makes each guess cost real time for an attacker.
 
 - **Hash**: a one-way function. You cannot recover the password; you hash the login attempt and compare.
 - **Salt**: random bytes, unique per user, mixed in before hashing. Two users with the same password get different hashes, and precomputed tables become useless.
@@ -48,6 +57,18 @@ Three different things that are often confused:
 ## Sessions
 
 The classic web login.
+
+```diagram
+title: Session login: the server remembers you
+flow: right
+Browser [user]: Sends the email and password once, then only a cookie.
+Server [hot]: Checks the password hash, creates a random session ID.
+Session store [db]: Maps session ID to user ID and expiry. Often Redis.
+Browser -> Server: POST /login
+Server -> Session store: save sid -> user 42
+Server -> Browser: Set-Cookie sid | HttpOnly, Secure, SameSite=Lax. JavaScript cannot read it.
+Browser -> Server: later requests carry the cookie | The server looks up sid on each request; deleting it logs the user out at once.
+```
 
 1. The user submits email and password.
 2. The server verifies them, creates a random **session ID**, and stores `session_id → user_id` in a server-side store such as Redis.
@@ -164,6 +185,18 @@ Where the browser keeps tokens: an `HttpOnly` cookie is safer than `localStorage
 
 **OAuth 2.0** lets a user grant an application limited access to their data on another service without sharing their password. **OpenID Connect (OIDC)** adds identity on top; it is what "Sign in with Google" uses.
 
+````steps
+title: "Log in with Google": the authorization code flow with PKCE
+### Redirect to the provider
+Your app sends the user to Google with your client ID, the scopes you want, and a hash of a random secret (the PKCE challenge).
+### The user agrees
+The user logs in at Google (your app never sees that password) and approves the scopes.
+### A short-lived code comes back
+Google redirects to your callback URL with a one-time **code**.
+### Swap the code for tokens
+Your server sends the code plus the original secret to Google and gets an access token and, with OpenID Connect, an **ID token** saying who the user is. The secret proves the same app that started the flow is finishing it.
+````
+
 The four roles: the **resource owner** (the user), the **client** (your app), the **authorization server** (Google's login), the **resource server** (Google's API).
 
 The authorization code flow with PKCE:
@@ -237,6 +270,22 @@ Enforce authorization on the server for every request. Hiding a button in the fr
 | Timing attack | Comparison time reveals how many characters matched | Constant-time comparison (`hmac.compare_digest`) |
 
 In production most teams use an identity provider (Keycloak, Auth0, AWS Cognito, Microsoft Entra ID) instead of writing login from scratch. Build it by hand once, as above, so you understand what the provider does for you.
+
+> [!trend]
+> **Passkeys** (WebAuthn) are replacing passwords: the device keeps a private key, the site stores only the public key, and there is nothing to phish or leak ([FIDO Alliance](https://fidoalliance.org/passkeys/)). NIST's updated digital identity guidelines ([SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html)) say not to force periodic password changes or composition rules, and to check new passwords against breached lists. OAuth 2.1 folds today's best practice (PKCE always, no implicit flow) into one spec.
+
+```cards
+Q: Which hash for passwords?
+A: A slow, salted one: Argon2id (or bcrypt or scrypt). Never plain SHA-256.
+Q: Cookie flags for a session cookie?
+A: HttpOnly, Secure, SameSite=Lax or Strict.
+Q: Main downside of JWTs vs sessions?
+A: You cannot revoke a JWT before it expires without extra state; keep access tokens short-lived.
+Q: 401 or 403 when a logged-in user opens someone else's invoice?
+A: 403 (or 404 to hide that it exists). 401 means not authenticated.
+Q: What is IDOR?
+A: Insecure direct object reference: changing an ID in the URL reveals another user's data because ownership is not checked.
+```
 
 ## Check yourself
 

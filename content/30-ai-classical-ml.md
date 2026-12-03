@@ -4,6 +4,9 @@ title: Classical machine learning
 minutes: 65
 ---
 
+> [!goal]
+> You can frame a problem as supervised or unsupervised learning, follow the full workflow without leaking data, build three algorithms from scratch, and pick the right metric when classes are imbalanced.
+
 Machine learning fits a function to examples instead of hand-writing rules. For tables of business data, classical models, gradient-boosted trees above all, remain the standard choice and often beat neural networks. This lesson builds three algorithms from scratch so you see what "learning" means, then covers the workflow and the mistakes that matter.
 
 ## Kinds of learning
@@ -27,6 +30,23 @@ Vocabulary: **features** are the inputs (columns); the **label** or **target** i
 5. Engineer features, try stronger models, tune hyperparameters.
 6. Analyse errors: which cases fail and why.
 7. Deploy, monitor, retrain.
+
+```diagram
+title: The supervised learning workflow
+flow: right
+Data [db]: Labelled examples: features and the right answer.
+Split [hot]: Train, validation and test. The test set is locked away until the end.
+Train: Fit the model on the training set.
+Validate: Compare models and tune settings on the validation set or with cross-validation.
+Test: One final, honest score on data the model never influenced.
+Deploy [user]: Monitor for drift and retrain when the world changes.
+Data -> Split: shuffle (or split by time)
+Split -> Train: train set
+Train -> Validate: score
+Validate --> Train: tune and retry
+Validate -> Test: best model only
+Test -> Deploy: ship
+```
 
 The split matters because a model can memorise. You fit on the training set, make choices using the validation set, and report once on the test set, which the model and you have never used for decisions.
 
@@ -165,6 +185,9 @@ A full tree repeats this on each side until groups are pure or a depth limit is 
 - **Underfitting** (high bias): the model is too simple. Poor on training data and on new data.
 - **Overfitting** (high variance): the model memorised noise. Excellent on training data, poor on new data.
 
+> [!analogy]
+> Underfitting is a student who skimmed the book: wrong on practice questions and on the exam. Overfitting is a student who memorised the practice answers word for word: perfect on practice, lost on new exam questions. You want the student who learned the ideas.
+
 The signal is the gap: training accuracy 99%, validation accuracy 80% means overfitting.
 
 Fixes for overfitting: more data; a simpler model; **regularisation** (L2 shrinks weights; L1 pushes some to exactly zero, selecting features); limiting tree depth; early stopping; dropout in neural networks.
@@ -185,6 +208,9 @@ Rule: split first, then fit every preprocessing step on the training portion onl
 ## Metrics
 
 For classification, start with the **confusion matrix**: true positives (TP), false positives (FP), true negatives (TN), false negatives (FN).
+
+> [!tip]
+> With 1% fraud, a model that always says "not fraud" is 99% accurate and useless. Use **precision** (of the flagged, how many were fraud) and **recall** (of the fraud, how many were flagged), and pick the threshold by what a mistake costs: missing cancer is worse than a false alarm, spam is the other way round.
 
 | Metric | Formula | Use when |
 | --- | --- | --- |
@@ -257,6 +283,22 @@ The `Pipeline` fits preprocessing on training folds only, which prevents leakage
 - **Time series**: lag features, rolling statistics, seasonality; models from ARIMA and Prophet to gradient boosting on lag features.
 - **Recommenders**: collaborative filtering, matrix factorisation, two-tower models.
 - **Unsupervised evaluation**: with no labels, judge clusters by whether they are useful to the business.
+
+> [!trend]
+> Gradient-boosted trees (XGBoost, LightGBM, CatBoost) still win most tabular problems, but **tabular foundation models** such as TabPFN ([Nature, 2025](https://www.nature.com/articles/s41586-024-08328-6)) now match tuned models on small datasets with no training at all. Many teams also use an LLM to label data or generate features, then train a small classical model that is cheap and fast to run.
+
+```cards
+Q: Classification or regression: predicting a house price?
+A: Regression (a number). Predicting "will sell within a month: yes or no" is classification.
+Q: Training accuracy 99%, test 70%. What is wrong?
+A: Overfitting. Simplify the model, regularise, or get more data.
+Q: Give an example of data leakage.
+A: A feature computed from the future (e.g. "account closed date" when predicting churn), or scaling before the split.
+Q: Precision vs recall?
+A: Precision: of those predicted positive, how many are. Recall: of the actual positives, how many were found.
+Q: Default model to try first on tabular data?
+A: Gradient-boosted trees, after a simple baseline like logistic regression.
+```
 
 ## Check yourself
 

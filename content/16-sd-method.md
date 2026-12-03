@@ -4,11 +4,28 @@ title: System design: the method, requirements and estimation
 minutes: 55
 ---
 
+> [!goal]
+> You can run a 45-minute system design interview yourself: pin down requirements, estimate load, sketch an API and data model, draw a design that grows from one server, and defend each trade-off.
+
 System design is deciding which components a system needs, how they talk, where data lives, and what happens when load grows or something fails. There is no single correct answer, only trade-offs you can justify. This lesson gives you a repeatable method; the lessons after it supply the building blocks and fourteen fully worked designs.
 
 ## Start from one server and grow
 
 The clearest way to understand architecture is to watch one system grow and see which problem each component solves.
+
+````steps
+title: How a design grows, one bottleneck at a time
+### One box
+Web server, app and database on a single machine. Perfect for the first thousand users, and simple to reason about.
+### Split the database out
+The database gets its own machine with more memory and disk, so a traffic spike in the app does not starve queries.
+### Many app servers behind a load balancer
+Keep app servers **stateless** (sessions in Redis or a token) so any server can serve any request, and add more when CPU runs hot.
+### Cache and read replicas
+Most traffic is reads. A cache absorbs the hot keys, replicas take the rest, and the primary handles writes.
+### Queues, CDN, sharding
+Slow work moves to queues and workers, static files to a CDN, and only when one primary cannot take the writes do you shard. Each step is added because a number said so, not by default.
+````
 
 | Stage | Users | What breaks | What you add |
 | --- | --- | --- | --- |
@@ -31,6 +48,9 @@ Two requirements make stage 3 possible:
 ## The six-step method
 
 Use the same steps for every design, in interviews and in real work.
+
+> [!interview]
+> Interviewers grade the conversation more than the final picture. Say your assumptions out loud, write the numbers down, and when you choose something, name what you gave up ("I pick eventual consistency for the feed because a few seconds' delay is fine and it lets reads scale").
 
 ### Step 1: requirements (5 minutes)
 
@@ -179,6 +199,9 @@ There is no free choice. A good design states which side it chose for each piece
 | 99.99% | 53 minutes | 4.4 minutes |
 | 99.999% | 5.3 minutes | 26 seconds |
 
+> [!tip]
+> Nines to remember: 99.9% is about 8.8 hours of downtime a year, 99.99% about 53 minutes. Parts in **series** multiply (two 99.9% services in a chain give 99.8%); **redundant** parts in parallel fail only together (1 − 0.001² = 99.9999%).
+
 ```python run
 def series(*parts):          # a request needs ALL of these
     out = 1
@@ -216,6 +239,22 @@ Components in series multiply their failures; redundancy in parallel multiplies 
 4. Data model     entities, keys, access patterns, store choice + reason
 5. Design         diagram; walk the read path and the write path
 6. Deep dives     2-3 hard parts; bottlenecks; failures; trade-offs; monitoring
+```
+
+> [!trend]
+> Design interviews in 2025-26 increasingly include an AI component: "add a smart search", "design an LLM chat product", or questions about token cost, latency of model calls and evaluation. The method is unchanged; you add one more resource (GPU or tokens per second) to estimate, and one more failure mode (the model provider's limits and outages) to design around. Lesson 22 ends with a full LLM product case.
+
+```cards
+Q: The six steps, in order?
+A: Requirements, estimation, API, data model, high-level design, deep dives and trade-offs.
+Q: 100 million requests a day is about how many per second?
+A: About 1,200 on average (a day is ~86,400 s, call it 10⁵). Plan peaks at 2-3x.
+Q: Why make app servers stateless?
+A: So any server can serve any request, and you can add or remove servers freely behind a load balancer.
+Q: Two services each 99.9% available, called in a chain. Overall?
+A: About 99.8%: availabilities in series multiply.
+Q: First thing to do when given a vague prompt like "design Twitter"?
+A: Ask and write down functional and non-functional requirements and the scale, then agree on scope.
 ```
 
 ## Check yourself

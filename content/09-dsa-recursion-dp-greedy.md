@@ -4,11 +4,26 @@ title: Recursion, backtracking, dynamic programming, greedy and bit tricks
 minutes: 80
 ---
 
+> [!goal]
+> You can write a recursive solution with a correct base case, generate subsets and permutations with backtracking, turn a slow recursion into dynamic programming, and tell when a greedy choice is safe.
+
 These techniques handle problems where you must explore choices: every subset, every arrangement, the best way to make change. Recursion tries choices; backtracking undoes them; dynamic programming remembers answers so no subproblem is solved twice; greedy skips the exploration when the locally best choice is provably enough.
 
 ## Recursion
 
 A recursive function solves a problem by calling itself on a smaller version. It needs a **base case** that stops, and a **recursive case** that moves toward the base case.
+
+````steps
+title: The call stack while computing factorial(3)
+### factorial(3) is called
+3 is not the base case, so it needs factorial(2) first. Its frame waits on the call stack with n = 3.
+### factorial(2) is called
+Also waits, with n = 2, for factorial(1).
+### factorial(1) hits the base case
+It returns 1 immediately. Without a base case the calls would never stop, and Python would raise `RecursionError` after about 1,000 frames.
+### The stack unwinds
+factorial(2) resumes and returns 2 × 1 = 2. Then factorial(3) resumes and returns 3 × 2 = 6. Each frame finished in the reverse order it started: last in, first out, exactly like a stack.
+````
 
 ```python run
 def factorial(n):
@@ -308,6 +323,23 @@ Real use of these: `diff` and Git compare files with LCS; spell checkers and DNA
 | Subsequence | `dp[i]` ending at i | Longest increasing subsequence |
 | State machine | `dp[i][state]` | Buy and sell stock with cooldown |
 
+> [!analogy]
+> Dynamic programming is writing answers in a notebook. Asked "what is 1 + 1 + 1 + 1 + 1?" you count to 5. Asked again after another "+ 1", you do not recount from zero; you read 5 from your notebook and add one. Memoisation is that notebook.
+
+```diagram
+title: Why plain recursive fib(5) is slow: the same subproblems again and again
+flow: down
+fib(5) [hot]
+fib(4)
+fib(3): Computed twice in this picture, and fib(2) three times. Plain recursion takes about 1.6ⁿ calls.
+fib(3) again: With a memo (a dict or @functools.cache), this call is a lookup, and fib(n) takes only n calls.
+fib(2)
+fib(5) -> fib(4)
+fib(5) -> fib(3) again
+fib(4) -> fib(3)
+fib(4) -> fib(2)
+```
+
 ## Greedy algorithms
 
 A greedy algorithm makes the best-looking choice at each step and never reconsiders. It is fast and simple, and correct only when the problem has the right structure. Always check with a counter-example: coin change with coins 1, 3, 4 and amount 6 breaks greedy, as shown above.
@@ -392,6 +424,22 @@ Real use: permission flags (Unix file modes), feature flags, Bloom filters, netw
 | "Maximum number of non-overlapping…", sort then pick | Greedy (prove it or find a counter-example) |
 | "Can it be split or partitioned" | DP, sometimes backtracking with memoisation |
 | "Appears twice except one", flags, powers of two | Bit manipulation |
+
+> [!trend]
+> Dynamic programming is no longer only an interview topic in AI-heavy roles: the Viterbi algorithm, beam search when an LLM generates text, and sequence alignment are all DP or close relatives. In interviews, AI-assisted rounds tend to use bigger, more realistic problems, where recognising "this is DP over prefixes" quickly matters even more than writing the recurrence from scratch.
+
+```cards
+Q: The two signs that dynamic programming applies?
+A: Overlapping subproblems (the same smaller question comes up repeatedly) and optimal substructure (the best answer is built from best answers to smaller questions).
+Q: Top-down versus bottom-up DP?
+A: Top-down: recursion plus a memo, computes only what is needed. Bottom-up: fill a table in order, no recursion depth limit.
+Q: When is a greedy algorithm correct?
+A: When you can prove a locally best choice never rules out the overall best answer, for example by an exchange argument. Coin change with coins 1, 3, 4 and amount 6 is a counterexample (greedy gives 4+1+1, best is 3+3).
+Q: What does backtracking add to plain recursion?
+A: It undoes each choice after exploring it, and prunes branches that cannot lead to a valid answer.
+Q: Quick test whether n is a power of two?
+A: `n > 0 and n & (n - 1) == 0`.
+```
 
 ## Check yourself
 

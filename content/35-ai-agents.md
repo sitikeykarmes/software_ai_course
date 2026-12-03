@@ -4,6 +4,9 @@ title: Agents: LangChain, LangGraph, MCP, A2A and agent kits
 minutes: 70
 ---
 
+> [!goal]
+> You can tell a workflow from an agent, build an agent loop from scratch, connect tools through MCP, design memory and guardrails, and explain why agents fail and how to keep them on budget.
+
 An agent is a language model running tools in a loop until a task is done. Frameworks differ in syntax; all of them wrap the tool-calling loop from [the previous lesson](#ai-llm-apis) and add state, persistence and control. This lesson builds each idea in plain Python first, then shows the framework version, so that no framework feels like magic.
 
 ## Workflows and agents
@@ -25,6 +28,21 @@ Use the simplest design that works. Many products called agents are workflows, a
 ## An agent from scratch
 
 The whole idea in forty lines. The fake model follows a plan a real model would produce; the loop, the tools, the step limit and the trace are real.
+
+```diagram
+title: The agent loop
+flow: right
+Goal [user]: A task, e.g. find why last night's build failed and open a fix.
+Think [hot]: The model reads the goal, history and tool results and picks the next action.
+Act: Call a tool: search code, run tests, read logs.
+Observe [db]: The tool result is appended to the context.
+Done: Stop when the goal is met, or when a step, time or cost limit is hit.
+Goal -> Think: start
+Think -> Act: tool call
+Act -> Observe: result
+Observe --> Think: loop | Every turn re-sends the growing history, so cost grows with each step. Summarise or trim.
+Think -> Done: final answer
+```
 
 ```python run
 import json
@@ -205,6 +223,9 @@ Use `create_agent` for a single agent with tools; drop down to an explicit graph
 
 Every application used to write its own integration for every tool. MCP is an open protocol that standardises the connection: write a tool **server** once, and any MCP-capable **client** (chat applications, IDEs, agent frameworks) can use it.
 
+> [!analogy]
+> MCP is USB-C for AI tools. Before it, every app wrote its own adapter for every tool. Now a tool exposes one MCP server, and any MCP-capable app (an IDE, a chat app, your own agent) can plug into it.
+
 - **Host**: the application the user runs. **Client**: the connector inside the host. **Server**: the program exposing capabilities.
 - **Server primitives**: **tools** (functions the model may call), **resources** (data the application can read, such as files or records), **prompts** (reusable templates).
 - **Transports**: standard input and output for local servers; HTTP for remote ones.
@@ -320,6 +341,25 @@ Every extra agent multiplies tokens and failure points. Split into several agent
 | Wrong tool or wrong arguments | Better tool names and descriptions; fewer tools; validation |
 | Irreversible mistakes | Human approval; dry-run mode; sandboxed execution |
 | Silent quality regressions | Evaluations built from real traces, run on every change |
+
+> [!warn]
+> **Prompt injection** is the agent-specific risk: text inside a web page, email or file can contain instructions, and the model may follow them. Treat everything a tool returns as untrusted data, give tools the least privilege possible, and require a human to confirm irreversible actions like payments, deletes and sending email.
+
+> [!trend]
+> Agent standards moved to neutral homes: MCP ([modelcontextprotocol.io](https://modelcontextprotocol.io)) and Google's Agent2Agent protocol ([a2a-protocol.org](https://a2a-protocol.org)) are now governed under the Linux Foundation. Coding agents that edit repositories, run tests and open pull requests are the most widely used agents in practice, and "skills" (folders of instructions and scripts an agent loads when needed) are a popular way to give agents reusable know-how.
+
+```cards
+Q: Workflow vs agent?
+A: In a workflow your code fixes the steps; in an agent the model chooses the next step.
+Q: Three things every agent needs besides the model?
+A: Tools, a stopping condition with limits, and state or memory (plus guardrails and tracing).
+Q: What does an MCP server expose?
+A: Tools, resources and prompts, over a standard protocol any MCP client can use.
+Q: Best defence against prompt injection from tool results?
+A: Treat tool output as data, least-privilege tools, and human confirmation for risky actions.
+Q: When is a multi-agent setup worth it?
+A: When subtasks are truly separable and parallel; otherwise one agent with good tools is simpler and cheaper.
+```
 
 ## Check yourself
 

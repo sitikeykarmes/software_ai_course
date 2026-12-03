@@ -4,6 +4,9 @@ title: Graphs: BFS, DFS, topological sort, shortest paths, union-find
 minutes: 75
 ---
 
+> [!goal]
+> You can model a problem as a graph, store it as an adjacency list, and choose and write BFS, DFS, topological sort, Dijkstra or union-find for the question being asked.
+
 A graph is a set of nodes (vertices) joined by edges. Anything with relationships is a graph: roads between cities, friendships, web links, package dependencies, tasks that must run in order, machines on a network. Most graph problems are solved by one of six algorithms, all built on two traversals.
 
 ## Vocabulary and representation
@@ -35,6 +38,23 @@ A grid is a graph too: each cell is a node and its neighbours are the cells up, 
 ## Breadth-first search
 
 BFS explores in rings: all nodes one step away, then two steps, and so on, using a queue. Because of that order it finds the **shortest path in an unweighted graph**. Time O(V + E).
+
+```diagram
+title: BFS from A explores in rings: distance 1, then 2, then 3
+flow: right
+A [hot]: The start. Distance 0. Put it in the queue.
+B: Distance 1. Found while processing A.
+C: Distance 1.
+D: Distance 2. Reached through B; the first time a node is seen is by a shortest path, so later routes are ignored.
+E: Distance 2. Reached through C.
+F: Distance 3.
+A -> B
+A -> C
+B -> D
+C -> E
+D -> F
+E --> D: already visited, skip
+```
 
 ```python run
 from collections import deque
@@ -203,6 +223,20 @@ Real use: build systems (`make`, Bazel), package installers resolving dependenci
 
 BFS treats every edge as cost 1. With different weights, always expand the closest unexplored node next, using a min-heap. Requires non-negative weights. Time O((V + E) log V).
 
+````steps
+title: Dijkstra from A on roads A–B (4 km), A–C (1 km), C–B (2 km), B–D (5 km)
+### Start
+Distances: A = 0, everything else unknown (∞). The priority queue holds (0, A).
+### Settle A, the closest node
+Pop A. Relax its roads: C becomes 1, B becomes 4. Queue: (1, C), (4, B).
+### Settle C
+Pop C at distance 1. Through C, B costs 1 + 2 = 3, better than 4, so update B to 3. Queue: (3, B), (4, B, stale).
+### Settle B
+Pop B at 3. D becomes 3 + 5 = 8. The stale (4, B) entry is skipped later because B is already settled.
+### Settle D, finished
+Pop D at 8. Shortest distances: A 0, C 1, B 3, D 8. Each node is settled once, at its final distance, because there are no negative weights.
+````
+
 ```python run
 import heapq
 
@@ -313,6 +347,22 @@ Real use: laying cable or pipe between sites at the lowest cost, clustering.
 | Are two things connected; group things; does this edge make a cycle | Union-find |
 | Cheapest way to connect everything | Kruskal or Prim |
 | Is there a cycle in a directed graph | DFS with three colours, or topological sort failing |
+
+> [!trend]
+> Graphs are central to current AI work. Retrieval systems search embeddings with **HNSW**, a layered graph you walk greedily towards the query; **GraphRAG** builds a knowledge graph of entities from documents so an LLM can answer questions that span many of them; and agent frameworks such as LangGraph describe a multi-step AI workflow as a graph of steps. The traversal ideas in this lesson are the same ones those systems use.
+
+```cards
+Q: Shortest path in an unweighted graph: which algorithm?
+A: BFS. The first time it reaches a node is along a shortest path.
+Q: Tasks with "A must finish before B" rules. How do you find a valid order?
+A: Topological sort (Kahn's algorithm with in-degrees, or DFS post-order). If it cannot finish, there is a cycle.
+Q: Why does Dijkstra fail with negative edge weights?
+A: It assumes a settled node's distance can never improve; a negative edge found later could make it shorter. Use Bellman-Ford.
+Q: "Are these two computers on the same network?" asked thousands of times as cables are added. Which structure?
+A: Union-find with path compression and union by rank: nearly O(1) per query.
+Q: Time complexity of BFS or DFS?
+A: O(V + E): every node and every edge is handled once.
+```
 
 ## Check yourself
 

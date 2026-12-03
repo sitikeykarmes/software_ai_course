@@ -4,6 +4,9 @@ title: Frontend essentials: the browser, JavaScript and React
 minutes: 45
 ---
 
+> [!goal]
+> As a backend or AI engineer you can read and write a simple web page, understand how the browser turns HTML, CSS and JavaScript into pixels, build a small React component, and debug the classic frontend-backend issues: CORS, cookies and caching.
+
 A backend or AI engineer does not need to be a designer, but must understand how a browser runs an application well enough to build a working interface and to debug the boundary between frontend and API. The course site you are reading is a small example: one HTML file, one stylesheet, and plain JavaScript in `static/`.
 
 ## The three languages
@@ -11,6 +14,9 @@ A backend or AI engineer does not need to be a designer, but must understand how
 - **HTML** describes structure: headings, paragraphs, forms, buttons, links.
 - **CSS** describes appearance: layout, colour, spacing, type.
 - **JavaScript** adds behaviour: reacting to clicks, fetching data, updating the page.
+
+> [!analogy]
+> A web page is a house. **HTML** is the structure: walls, rooms, doors. **CSS** is the decoration: paint, furniture placement. **JavaScript** is the electricity: lights that switch on, doors that open when you press a button.
 
 ```html
 <!DOCTYPE html>
@@ -97,6 +103,23 @@ function label(o: Order): string { return `#${o.id} ${o.status}`; }
 2. Parse the CSS, compute styles, lay out positions, and paint pixels.
 3. Run JavaScript, which can read and change the DOM, triggering new layout and paint.
 
+```diagram
+title: From HTML bytes to pixels
+flow: right
+HTML [user]: Downloaded and parsed top to bottom.
+DOM: The tree of elements. JavaScript reads and changes it.
+CSSOM: The parsed CSS rules.
+Render tree [hot]: Visible elements with their computed styles.
+Layout: Works out the size and position of every box.
+Paint: Fills in pixels in layers; the GPU composites them on screen.
+HTML -> DOM: parse
+HTML -> CSSOM: CSS files
+DOM -> Render tree: combine
+CSSOM -> Render tree: combine
+Render tree -> Layout: geometry
+Layout -> Paint: pixels | Changing layout properties (width, top) redoes layout; transform and opacity skip to compositing, so they animate smoothly.
+```
+
 JavaScript is **single-threaded** with an **event loop**. Long-running code freezes clicks and rendering, so anything slow (network, timers) is asynchronous: you start it and continue; a callback runs later when the result is ready.
 
 ```javascript
@@ -127,6 +150,9 @@ async function loadOrders() {
 ## React
 
 Changing the DOM by hand becomes unmanageable as an application grows. React lets you describe what the interface should look like for a given **state**; when the state changes, React updates the DOM to match.
+
+> [!plain]
+> In React the UI is a **function of state**: you describe what the screen should look like for the current data, and React works out the smallest set of DOM changes when that data changes. You never edit the page by hand.
 
 ```jsx
 import { useEffect, useState } from 'react';
@@ -211,6 +237,22 @@ while (true) {
 - Ship less JavaScript: split code by route and lazy-load heavy parts. Size and compress images. Cache static assets with hashed filenames.
 - Use the DevTools **Network** tab (what was requested, how long it took), **Console** (errors), and **Performance** tab.
 - Accessibility basics: everything reachable by keyboard with a visible focus outline; a `<label>` for every input; sufficient colour contrast; `alt` text on images; real `<button>` elements for actions.
+
+> [!trend]
+> React 19 brought Server Components and Actions into the mainstream (frameworks like Next.js build on them), and the React Compiler removes most manual `useMemo` work ([react.dev](https://react.dev/blog)). Browsers gained features that used to need libraries: CSS nesting, container queries, the `:has()` selector and View Transitions. Glassy, translucent UI like this course's design is back in fashion, with `backdrop-filter` doing the blur.
+
+```cards
+Q: Why does a browser block your fetch with a CORS error?
+A: The API's response lacks an Access-Control-Allow-Origin header that allows your page's origin.
+Q: Cookie not sent on a cross-site fetch. Two things to check?
+A: credentials: 'include' on the fetch, and SameSite=None; Secure on the cookie (plus CORS allowing credentials).
+Q: CSR vs SSR?
+A: Client-side rendering builds HTML in the browser; server-side rendering sends ready HTML, faster first paint and better SEO.
+Q: Which CSS properties animate cheaply?
+A: transform and opacity.
+Q: What is the DOM?
+A: The browser's tree of objects representing the page, which JavaScript can read and change.
+```
 
 ## Check yourself
 

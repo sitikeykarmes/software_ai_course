@@ -109,6 +109,21 @@
       return t;
     }).join('');
   }
+  /* > [!plain] text   becomes a labelled callout box */
+  var CALLOUTS = { plain: 'In plain words', why: 'Why it matters', analogy: 'Think of it like this', trend: 'What is new in 2026',
+    tip: 'Tip', warn: 'Common mistake', interview: 'In interviews', key: 'Key idea', goal: 'By the end of this lesson' };
+  /* ```steps: "### Title" starts each step; the rest is ordinary Markdown */
+  function renderSteps(code, bid) {
+    var parts = [], cur = null, title = '';
+    code.split('\n').forEach(function (l) {
+      var m = /^###\s+(.*)$/.exec(l), t = /^title\s*:\s*(.*)$/i.exec(l);
+      if (m) { cur = { title: m[1], lines: [] }; parts.push(cur); }
+      else if (!cur && t) title = t[1];
+      else if (cur) cur.lines.push(l);
+    });
+    return '<section class="fig fig-steps"><div class="fig-cap"><span class="fig-tag">Step by step</span>' + inline(title || 'Walk through it') + '</div><div class="steps-body">' +
+      parts.map(function (p, k) { return '<div class="step" data-title="' + esc(p.title) + '"><h3 class="step-h">' + inline(p.title) + '</h3>' + renderMarkdown(p.lines.join('\n'), bid + 's' + k).html + '</div>'; }).join('') + '</div></section>';
+  }
   function isBlockStart(l) {
     return /^(#{1,4})\s/.test(l) || /^```/.test(l) || /^>\s?/.test(l) || /^\s*([-*]|\d+\.)\s+/.test(l) || /^\|/.test(l) || /^---\s*$/.test(l);
   }
@@ -151,6 +166,9 @@
         if (lang === 'task') html.push('<section class="task-card" data-lesson="' + esc(lessonId) + '" data-spec="' + esc(JSON.stringify(parseTask(code))) + '"></section>');
         else if (lang === 'quiz') html.push('<div class="quiz" data-quiz="' + bid + '" data-src="' + esc(code) + '"></div>');
         else if (lang === 'sim') html.push('<div class="sim" data-sim="' + esc(code.trim()) + '"></div>');
+        else if (lang === 'diagram') html.push('<figure class="fig fig-diagram" data-src="' + esc(code) + '"></figure>');
+        else if (lang === 'cards') html.push('<div class="fig fig-cards" data-src="' + esc(code) + '"></div>');
+        else if (lang === 'steps') html.push(renderSteps(code, bid));
         else if (/\brun\b/.test(flags)) html.push('<div class="codebox" data-run="1"><div class="head"><span>Python. Edit it and run it.</span><span class="grow"></span>' + (TUTOR.backend ? '<button type="button" class="btn sm ghost" data-act="ask" title="Ask the tutor to explain this code">Explain</button>' : '') + '<button type="button" class="btn sm" data-act="reset">Reset</button><button type="button" class="btn sm primary" data-act="run">Run</button></div><div class="editor"><pre class="hl" aria-hidden="true"><code></code></pre><textarea spellcheck="false" wrap="off" aria-label="Editable Python code" rows="' + Math.min(30, buf.length + 1) + '" data-orig="' + esc(code) + '">' + esc(code) + '</textarea></div><pre class="out" aria-live="polite"></pre></div>');
         else html.push('<div class="codebox"><div class="head"><span>' + esc(lang || 'text') + '</span><span class="grow"></span><button type="button" class="btn sm ghost" data-act="copy">Copy</button></div><pre><code>' + highlight(code, lang) + '</code></pre></div>');
         continue;
@@ -171,7 +189,10 @@
       if (/^>\s?/.test(line)) {
         var q = [];
         while (i < lines.length && /^>\s?/.test(lines[i])) { q.push(lines[i].replace(/^>\s?/, '')); i++; }
-        html.push('<blockquote>' + q.join('\n').split(/\n\s*\n/).map(function (p) { return '<p>' + inline(p.replace(/\n/g, ' ')) + '</p>'; }).join('') + '</blockquote>'); continue;
+        var co = /^\[!(\w+)\]\s*(.*)$/.exec(q[0] || ''), kind = co && CALLOUTS[co[1].toLowerCase()] ? co[1].toLowerCase() : '';
+        if (kind) q[0] = co[2];
+        var paras = q.join('\n').replace(/^\n+/, '').split(/\n\s*\n/).map(function (p) { return '<p>' + inline(p.replace(/\n/g, ' ')) + '</p>'; }).join('');
+        html.push(kind ? '<aside class="callout c-' + kind + '"><div class="callout-k">' + CALLOUTS[kind] + '</div>' + paras + '</aside>' : '<blockquote>' + paras + '</blockquote>'); continue;
       }
       if (/^\s*([-*]|\d+\.)\s+/.test(line)) { i = listFrom(i); continue; }
       var para = [line]; i++;
@@ -494,7 +515,10 @@
     var L = DATA.lessons[id], mod = DATA.modules.filter(function (m) { return m.lessons.indexOf(id) >= 0; })[0];
     var r = renderMarkdown(L.md, id), k = order.indexOf(id);
     var prev = order[k - 1], next = order[k + 1];
-    main.innerHTML = '<article class="article"><div class="eyebrow">' + esc(mod.title) + ' / Lesson ' + (k + 1) + ' of ' + order.length + '</div><h1>' + esc(L.title) + '</h1><p class="meta">About ' + (L.minutes || 20) + ' minutes</p>' + r.html +
+    var path = r.toc.filter(function (t) { return !/^(practice|exercises?|quiz|check yourself)\b/i.test(t.text); });
+    var roadmap = path.length > 2 ? '<nav class="roadmap" aria-label="Lesson roadmap"><div class="roadmap-k">Your path through this lesson</div><ol>' + path.map(function (t, j) {
+      return '<li><a href="#' + id + '" data-jump="' + t.id + '"><span class="n">' + (j + 1) + '</span><span class="t">' + esc(t.text) + '</span></a></li>'; }).join('') + '</ol></nav>' : '';
+    main.innerHTML = '<article class="article"><div class="eyebrow">' + esc(mod.title) + ' / Lesson ' + (k + 1) + ' of ' + order.length + '</div><h1>' + esc(L.title) + '</h1><p class="meta">About ' + (L.minutes || 20) + ' minutes' + (path.length ? ' &middot; ' + path.length + ' parts' : '') + '</p>' + roadmap + r.html +
       '<div class="done-row"><button type="button" class="btn" id="done-btn"></button><span class="grow"></span>' +
       (prev ? '<a class="btn" href="#' + prev + '">Previous: ' + esc(DATA.lessons[prev].title) + '</a>' : '') + (next ? '<a class="btn primary" href="#' + next + '">Next: ' + esc(DATA.lessons[next].title) + '</a>' : '') + '</div></article>';
     tocBox.innerHTML = r.toc.length ? '<strong>On this page</strong>' + r.toc.map(function (t) { return '<a href="#' + id + '" data-jump="' + t.id + '">' + esc(t.text) + '</a>'; }).join('') : '';
@@ -513,6 +537,7 @@
     mountEditors(main);
     Array.prototype.forEach.call(main.querySelectorAll('.task-card'), mountTask);
     Array.prototype.forEach.call(main.querySelectorAll('.quiz'), mountQuiz);
+    if (window.FIGURES) { window.FIGURES.inline = inline; window.FIGURES.mount(main); }
     Array.prototype.forEach.call(main.querySelectorAll('.sim'), function (box) {
       var name = box.getAttribute('data-sim');
       if (SIMS[name]) { try { SIMS[name](box); } catch (e) { box.textContent = 'This simulator failed to start.'; } }
@@ -525,10 +550,16 @@
     var links = Array.prototype.slice.call(tocBox.querySelectorAll('a[data-jump]'));
     if (!links.length) return;
     var heads = links.map(function (a) { return document.getElementById(a.getAttribute('data-jump')); });
+    var road = Array.prototype.slice.call(main.querySelectorAll('.roadmap a[data-jump]'));
     spy = function () {
-      var cur = 0;
+      var cur = 0, hid;
       heads.forEach(function (h, i) { if (h && h.getBoundingClientRect().top < 120) cur = i; });
       links.forEach(function (a, i) { a.classList.toggle('active', i === cur); });
+      hid = heads[cur] && heads[cur].getBoundingClientRect().top < 120 ? heads[cur].id : '';
+      var ri = -1;
+      road.forEach(function (a, j) { if (a.getAttribute('data-jump') === hid) ri = j; });
+      if (ri < 0 && hid) road.forEach(function (a, j) { var h = document.getElementById(a.getAttribute('data-jump')); if (h && h.getBoundingClientRect().top < 120) ri = j; });
+      road.forEach(function (a, j) { a.classList.toggle('on', j === ri); a.classList.toggle('past', j < ri); });
     };
     spy();
   }

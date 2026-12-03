@@ -4,14 +4,35 @@ title: Evals, guardrails, LLMOps and MLOps
 minutes: 60
 ---
 
+> [!goal]
+> You can build an evaluation set and scoring for an LLM feature, use a model as a judge responsibly, trace every step in production, add guardrails, and run the MLOps loop of monitoring and retraining.
+
 An AI feature without an evaluation set is a demo. Evals are what let you change a prompt, a model or a retriever and know whether quality went up or down. They are the skill that most separates engineers who ship AI products from those who follow tutorials.
 
 ## Why evals are different from tests
 
 Ordinary code is deterministic: a test passes or fails. Model output varies between runs, has many acceptable forms, and changes when the provider updates a model. So you measure quality over a **set** of cases and track the **rate** of success, the way you would measure a classifier.
 
+> [!analogy]
+> A unit test is a light switch: on or off, same every time. An eval is a taste test in a restaurant kitchen: many dishes, a scoring sheet, and you track whether this week's recipe scores better than last week's on average.
+
 ## Building an eval, step by step
 
+
+```diagram
+title: The eval loop that drives every change
+flow: right
+Dataset [db]: 50 to 500 real questions with expected answers or grading notes. Grows from production failures.
+Run [hot]: Run the current prompt, model or pipeline over the whole set.
+Score: Code checks where possible, a model judge where not, humans to calibrate.
+Compare: Against the last version: better, worse, which cases changed.
+Ship [user]: Only if the score improves and no critical case regresses.
+Dataset -> Run: inputs
+Run -> Score: outputs
+Score -> Compare: metrics
+Compare -> Ship: if better
+Ship --> Dataset: new failures from production | Every bug report becomes a test case.
+```
 1. **Collect cases**: 30 to 100 real or realistic inputs covering common requests, edge cases and known failures. Add every production bug as a new case.
 2. **Define success** for each: an exact expected value, a reference answer, or a rubric.
 3. **Choose graders** (below).
@@ -164,6 +185,9 @@ Tools that do this for you: LangSmith, Langfuse, Arize Phoenix, and OpenTelemetr
 | Runaway cost or denial of service | Very long inputs; loops | Input limits; rate limits per user; step and budget caps |
 | Personal data exposure | Sensitive data sent to a third-party model | Redaction; data agreements; self-hosting |
 
+> [!key]
+> Guardrails go at both ends: check inputs (prompt injection, abuse, personal data), and check outputs (schema, safety, grounding in the sources) before showing them. No guardrail is perfect, so also limit what the model is allowed to do.
+
 The essential point about prompt injection: **no prompt wording reliably prevents it**, because the model cannot tell trusted instructions from text that merely looks like instructions. Security comes from limiting what the model's output is allowed to cause.
 
 ```python run
@@ -248,6 +272,22 @@ for name, sample in (("this week", this_week), ("after new supplier", after_new_
 Real monitors compare whole distributions per feature (population stability index, Kolmogorov-Smirnov tests) and track prediction distributions too, since true labels often arrive late.
 
 The response to drift: monitor inputs and predictions; collect fresh labels; retrain on a schedule or on a trigger; and release new models in **shadow mode** (predicting without acting, to compare against the current model) or as a canary before full rollout.
+
+> [!trend]
+> Tracing for LLM apps is standardising on OpenTelemetry's [GenAI semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/), so tools like Langfuse, Arize Phoenix and LangSmith read the same spans. Evals now cover whole agent trajectories, not single answers. Regulation adds requirements too: the EU AI Act's obligations for general-purpose AI models started applying in August 2025 ([overview](https://artificialintelligenceact.eu)).
+
+```cards
+Q: First step of building an eval?
+A: Collect real example inputs with expected outputs or grading criteria.
+Q: How do you trust an LLM judge?
+A: Check its agreement against human labels on a sample, use clear rubrics, and watch for bias like favouring longer answers.
+Q: What should a trace of one request record?
+A: Each step (retrieval, model calls, tools) with inputs, outputs, tokens, cost and latency.
+Q: Offline vs online evaluation?
+A: Offline: a fixed dataset before release. Online: live traffic signals, sampled scoring and A/B tests.
+Q: What is data drift?
+A: Inputs in production change from what the model was trained on, so quality drops; monitor and retrain.
+```
 
 ## Check yourself
 

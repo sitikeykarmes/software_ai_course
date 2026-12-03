@@ -4,6 +4,9 @@ title: Backend and API design
 minutes: 55
 ---
 
+> [!goal]
+> You can build a small JSON API, design clean REST endpoints with pagination and idempotency, choose between REST, GraphQL, gRPC and WebSockets, and list what a production API needs beyond the happy path.
+
 A backend receives a request, checks who sent it and whether the data is valid, runs business logic, reads or writes storage, and returns a response. Good backends keep those steps in separate layers so each can be tested and changed on its own.
 
 ## Build one with no framework first
@@ -107,6 +110,23 @@ Run with `uvicorn main:app --reload`. Bad input returns 422 before your function
 5. **Repository / data layer**: the only code that talks to the database.
 6. **Response serialisation**: objects back to JSON, with the right status code.
 
+```diagram
+title: One request through the layers of a service
+flow: right
+Client [user]: Sends POST /orders with JSON.
+Route [hot]: Parses and validates input, checks auth, maps errors to status codes. No business rules here.
+Service: The business rules: is there stock, what is the price, which events to emit.
+Repository: The only layer that writes SQL or calls the ORM.
+DB [db]: Stores the order.
+Client -> Route: HTTP request
+Route -> Service: plain Python objects | The service never sees request or response objects, so it is easy to test.
+Service -> Repository: save(order)
+Repository -> DB: INSERT
+```
+
+> [!analogy]
+> A restaurant: the waiter (route) takes the order and checks it makes sense, the chef (service) decides how to cook it, the storeroom keeper (repository) is the only one who touches the shelves. You can replace the waiter with a phone line (a CLI, a queue consumer) and the chef does not change.
+
 Why bother: the service layer can be unit-tested without a web server or database, and you can swap the database or the framework without rewriting the rules.
 
 ## REST design rules
@@ -147,6 +167,18 @@ SELECT * FROM orders WHERE id > 981 ORDER BY id LIMIT 20;
 
 A client's request times out. Did the payment go through? If it retries a plain `POST /payments`, the customer may pay twice. The fix: the client generates a unique `Idempotency-Key` header. The server stores the key with the result; a repeat with the same key returns the stored result without doing the work again.
 
+````steps
+title: Retrying a payment safely with an idempotency key
+### The client picks a key
+Before the first try, the client makes a random key, say `k-91f2`, and sends it in an `Idempotency-Key` header with the payment.
+### The server stores the result under the key
+The server charges the card and saves the response under `k-91f2`, inside the same transaction as the payment.
+### The response gets lost
+The network drops the reply. The client cannot tell whether the charge happened, so it retries with the **same** key.
+### The retry returns the saved answer
+The server finds `k-91f2`, does not charge again, and returns the stored response. The customer is charged once however many times the client retries.
+````
+
 ```python run
 import uuid
 
@@ -176,6 +208,9 @@ GET, PUT and DELETE are naturally idempotent; POST needs the key. Payment provid
 | WebSocket | One long-lived two-way connection | Chat, live collaboration, games | Stateful connections complicate scaling |
 | Server-Sent Events | The server pushes a one-way stream over plain HTTP | Streaming LLM output, live feeds, notifications | One direction only |
 | Webhook | The other system calls your URL when something happens | Payment confirmed, build finished | Verify signatures; handle retries and duplicates |
+
+> [!tip]
+> Default to REST with JSON and an OpenAPI description. Reach for gRPC between your own services when speed and strict types matter, GraphQL when many different screens need different slices of the same data, and WebSockets or Server-Sent Events only when the server must push.
 
 ```
 # GraphQL query: ask for exactly these fields in one round trip
@@ -217,6 +252,22 @@ data: [DONE]
 - **File uploads**: store files in object storage, keep only the path in the database; large uploads go directly from browser to storage using a presigned URL.
 - **Health endpoint**: `/health` returns 200 when the service can do its job; load balancers call it.
 - **Request IDs**: generate one per request, include it in every log line and pass it to downstream services.
+
+> [!trend]
+> APIs now have a second audience: AI agents. The **Model Context Protocol** ([modelcontextprotocol.io](https://modelcontextprotocol.io)) is an open standard for exposing tools and data to LLM apps, and many teams publish an MCP server next to their REST API. Good descriptions in **OpenAPI** (version 3.2 came out in 2025, [spec](https://spec.openapis.org/oas/latest.html)) matter more than ever, because agents and code generators read them. Server-Sent Events made a comeback as the way LLM APIs stream tokens.
+
+```cards
+Q: Which HTTP methods are idempotent?
+A: GET, PUT, DELETE (and HEAD, OPTIONS). POST is not, unless you add an idempotency key.
+Q: 400, 401, 403, 404, 409, 422, 429: one word each.
+A: Bad input, not logged in, not allowed, missing, conflict, invalid fields, slow down.
+Q: Offset or cursor pagination for an infinite feed?
+A: Cursor. Offset skips or repeats rows when new items arrive and gets slow deep in the list.
+Q: Where do business rules belong?
+A: In the service layer, not in route handlers or SQL.
+Q: How should an API version breaking changes?
+A: A new version (/v2 or a header) while the old one keeps working for a deprecation period.
+```
 
 ## Check yourself
 

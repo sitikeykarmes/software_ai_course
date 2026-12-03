@@ -4,6 +4,9 @@ title: Python advanced: classes, iterators, decorators, typing, async, testing
 minutes: 70
 ---
 
+> [!goal]
+> You can write classes that behave like built-ins, build generators and decorators, use context managers and type hints, pick the right kind of concurrency, and test your code with pytest.
+
 The features in this lesson are the ones frameworks are built from. FastAPI routes are decorators, database sessions are context managers, LLM streaming is generators, and every library exposes classes. Knowing how they work lets you read any Python codebase.
 
 ## Classes and objects
@@ -114,6 +117,21 @@ print(o, o.total_weight())
 
 A `for` loop calls `iter()` on the object, then `next()` repeatedly until `StopIteration`. A **generator** is the easy way to write an iterator: a function with `yield`. It pauses at each `yield` and resumes on the next request, so it produces values one at a time without holding them all in memory.
 
+> [!analogy]
+> A list is a full bookshelf: every book exists at once and takes space. A generator is a librarian who fetches the next book only when you ask. That is why a generator can walk through a 50 GB log file using almost no memory.
+
+````steps
+title: How a for loop pulls values from a generator
+### Call the generator function
+`gen = numbers()` does **not** run the body. It returns a generator object, paused before the first line.
+### Ask for the first value
+`for` calls `next(gen)`. The body runs until it reaches `yield 1`, hands `1` to the loop and pauses right there, keeping all its local variables.
+### Resume where it stopped
+The next `next(gen)` continues after that `yield`, runs to the next `yield` and pauses again. Nothing is computed ahead of time.
+### Finish
+When the body returns, the generator raises `StopIteration`. The `for` loop catches it quietly and ends.
+````
+
 ```python run
 def read_in_batches(items, size):
     batch = []
@@ -148,6 +166,9 @@ Useful `itertools`: `chain` (join iterables), `islice` (slice lazily), `groupby`
 ## Decorators
 
 A decorator takes a function and returns a new function that wraps it. `@name` above a `def` applies it.
+
+> [!plain]
+> A decorator is a function that takes your function and gives back a wrapped version. `@timer` above `def work()` is just shorthand for `work = timer(work)`. Web frameworks use exactly this: `@app.get("/users")` registers your function as the handler for that URL.
 
 ```python run
 import time
@@ -253,6 +274,20 @@ Hint every function signature in real projects. It is documentation that cannot 
 
 Full background is in [the operating systems lesson](#cs-os-concurrency). The short rule:
 
+```diagram
+title: One event loop, many waiting tasks (asyncio)
+Event loop [hot]: A single thread that keeps a list of tasks. It runs whichever task is ready until that task reaches an await, then switches.
+fetch orders: Starts a network request, then awaits the reply. While it waits, the loop runs other tasks.
+fetch stock: Same: send, then await.
+fetch prices: Same: send, then await.
+Network [ext]: Replies arrive when they arrive. The operating system tells the loop which sockets are ready.
+Event loop -> fetch orders: run until await
+Event loop -> fetch stock: run until await
+Event loop -> fetch prices: run until await
+fetch orders --> Network: request
+Network --> Event loop: reply ready, resume that task
+```
+
 | Work | Tool | Why |
 | --- | --- | --- |
 | Many network or disk waits | `asyncio` or threads | The program is mostly waiting, so it can interleave tasks |
@@ -325,6 +360,22 @@ The standard library has `unittest` if `pytest` is not installed; the ideas are 
 - **Logging**: `logging.getLogger(__name__)` with levels (`debug`, `info`, `warning`, `error`) instead of `print`.
 - **Configuration**: read settings and secrets from environment variables, never hard-code them.
 - **Dependencies**: pin versions so the project builds the same next year.
+
+> [!trend]
+> Python 3.14's officially supported **free-threaded build** changes the advice in the table above for CPU-heavy pure-Python work: with it, threads can run on several cores, so a `ThreadPoolExecutor` can do what used to need processes. It is still opt-in, some C extensions are not yet ready, and single-threaded code runs a little slower ([what's new in 3.14](https://docs.python.org/3/whatsnew/3.14.html)). 3.14 also added `asyncio` introspection from the command line (`python -m asyncio ps PID`) to see what a running program's tasks are waiting on. For a new project in 2026 the common setup is **uv** for environments and dependencies, **Ruff** for linting and formatting, **pytest** for tests, and a type checker (mypy, Pyright, or the newer **ty**).
+
+```cards
+Q: What does `@timer` above a function definition do?
+A: It replaces the function with `timer(function)`, usually a wrapper that runs extra code before and after the original.
+Q: Why does a generator use so little memory?
+A: It produces one value at a time, only when asked, and keeps just its current state.
+Q: Your async web handler calls `time.sleep(2)`. What happens?
+A: The whole event loop blocks for 2 seconds, so every other request waits. Use `await asyncio.sleep(2)` or an async library.
+Q: Pure-Python number crunching on 8 cores with the normal interpreter: threads or processes?
+A: Processes, because the global interpreter lock lets only one thread run Python at a time. (The free-threaded build changes this.)
+Q: What does a context manager guarantee?
+A: Its cleanup code (closing a file, releasing a lock, committing or rolling back) runs even if the block raises an exception.
+```
 
 ## Check yourself
 

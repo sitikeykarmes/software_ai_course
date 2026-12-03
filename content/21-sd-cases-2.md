@@ -4,6 +4,9 @@ title: Worked designs 2: chat, news feed, autocomplete, web crawler, flash sale
 minutes: 80
 ---
 
+> [!goal]
+> You can design real-time chat, a news feed, typeahead, a web crawler and a flash sale, and explain the one core decision in each: connection routing, fan-out on write vs read, precomputed top-k, politeness, and protecting the stock count.
+
 Five more designs. These involve real-time connections, fan-out to many users, and heavy contention, which are the themes interviewers return to most.
 
 ## 6. Real-time chat (WhatsApp, Slack)
@@ -19,15 +22,23 @@ Five more designs. These involve real-time connections, fan-out to many users, a
 
 ### High-level design
 
-```
-clients <== WebSocket ==> gateway servers (hold connections; stateful)
-                              |    ^
-                              v    |  push to the right gateway
-                         chat service ---- Redis: user -> gateway registry; presence
-                              |
-              message store (Cassandra, partitioned by conversation)
-                              |
-                         Kafka --> push notification workers (offline users), search indexing
+```diagram
+title: Real-time chat
+flow: right
+Clients [user]: Hold a WebSocket open to one gateway server.
+Gateway [hot]: Stateful: keeps the open connections. Many of them, each holding hundreds of thousands of sockets.
+Chat service: Stores the message, finds where the recipient is connected, pushes it there.
+Registry [queue]: Redis: which gateway each user is on, plus presence.
+Message store [db]: Cassandra or similar, partitioned by conversation, sorted by time.
+Kafka [queue]: Fan-out to slower consumers.
+Push workers: Send mobile push to offline users. Search indexing also reads here.
+Clients <-> Gateway: WebSocket
+Gateway -> Chat service: new message
+Chat service -> Registry: where is the recipient?
+Chat service -> Message store: append
+Chat service --> Gateway: push to the right gateway
+Chat service --> Kafka: event
+Kafka --> Push workers: offline users
 ```
 
 ### Deep dive: reaching a user on another server
@@ -110,6 +121,9 @@ print("stored for meena to fetch on reconnect:", store["asha:meena"])
 | On feed open | Read one precomputed list: very fast | Fetch recent posts from everyone you follow and merge: slow |
 | Cost | Heavy for accounts with millions of followers | Heavy for users who follow thousands |
 | Fits | Most users | Celebrity accounts |
+
+> [!analogy]
+> Fan-out on write is a newspaper delivered to every subscriber's doorstep at print time: reading is instant, but a celebrity with 100 million followers means 100 million deliveries. Fan-out on read is everyone walking to the newsstand: no delivery cost, but every read is work. Real feeds do both: deliver for normal accounts, fetch celebrities at read time.
 
 The production answer is a **hybrid**: push for ordinary accounts; for accounts above a follower threshold, do not fan out, and merge their recent posts in at read time.
 
@@ -353,6 +367,22 @@ print("units sold:", len(wins), "| units left:", stock.units, "| oversold:", len
 - **Database protection**: the database sees only the winners, through a queue, at a rate it can absorb.
 - **Idempotency**: the buy button retried must not buy twice; key on `(user_id, sale_id)`.
 - **Consistency**: stock is CP. Better to tell a few users "sold out" incorrectly than to oversell.
+
+> [!trend]
+> Feeds are now ranked by ML models over a candidate set rather than shown in time order, so modern feed designs have two stages: **candidate generation** (fan-out plus "people you may like" from embeddings and vector search) and **ranking** (a model scoring each candidate). Typeahead increasingly mixes prefix matching with semantic suggestions from embeddings.
+
+```cards
+Q: Chat: how does a message reach a user connected to another server?
+A: Look up the user's gateway in a registry (Redis), then route the message to that gateway.
+Q: Feed: fan-out on write or on read for a celebrity?
+A: On read. Push for normal accounts, pull for accounts with huge follower counts (hybrid).
+Q: Why precompute top-k suggestions in each trie node?
+A: So a keystroke is one lookup, not a search of the whole subtree.
+Q: Two things a crawler must be polite about?
+A: robots.txt rules and the request rate per host.
+Q: Flash sale: where should the stock decrement happen?
+A: In one atomic place (Redis DECR or a conditional SQL update), with a queue in front to absorb the spike.
+```
 
 ## Check yourself
 

@@ -4,11 +4,17 @@ title: Docker, Kubernetes and CI/CD
 minutes: 60
 ---
 
+> [!goal]
+> You can containerise a Python service with a small, safe Dockerfile, run a stack with Compose, explain the main Kubernetes objects, and set up a CI/CD pipeline that tests, builds and deploys with a safe rollout.
+
 Containers package an application with everything it needs so it runs the same on a laptop, in testing and in production. Kubernetes runs containers across many machines. CI/CD pipelines build, test and ship them automatically. Together they are how modern software reaches users.
 
 ## The problem containers solve
 
 "It works on my machine" happens because machines differ: Python version, installed libraries, system packages, configuration. A **container image** contains the application, its dependencies and a minimal filesystem. A **container** is a running instance of an image.
+
+> [!analogy]
+> Before shipping containers, every port loaded sacks, barrels and crates differently. The standard box changed that: any ship, crane or truck handles any box. A Docker image is that box for software: it runs the same on your laptop, in CI and in production.
 
 | | Virtual machine | Container |
 | --- | --- | --- |
@@ -87,6 +93,26 @@ volumes:
 ## Kubernetes
 
 One machine running Docker is not enough for production: machines fail, load changes, and deployments must not cause downtime. Kubernetes is a system that runs containers across a cluster and continuously makes the actual state match the state you declared.
+
+```diagram
+title: The Kubernetes objects a web service uses
+flow: down
+User [user]: Calls api.example.com.
+Ingress: Routes HTTP by host and path, terminates TLS.
+Service: A stable name and IP that load-balances over matching pods.
+Deployment [hot]: Desired state: 3 replicas of image v1.4, with ConfigMaps and Secrets mounted as env vars or files. Rolls out new versions gradually.
+Pod A: One running copy: the container plus its resources.
+Pod B: Another copy. If a pod dies, the Deployment makes a new one.
+User -> Ingress: HTTPS
+Ingress -> Service: route
+Service -> Pod A: load balance
+Service -> Pod B: load balance
+Deployment --> Pod A: manages
+Deployment --> Pod B: manages
+```
+
+> [!plain]
+> Kubernetes is a loop that compares **what you asked for** (a YAML file saying "3 copies of this image") with **what is running**, and keeps fixing the difference: restarting crashed containers, moving them off failed machines, rolling out new versions.
 
 You declare "three copies of this image, each with this much memory, reachable on this port". Kubernetes schedules them onto machines, restarts ones that crash, replaces ones on failed machines, and rolls out new versions gradually.
 
@@ -184,6 +210,22 @@ Practise locally with `kind` or `minikube`. Helm packages manifests into reusabl
 - **Continuous delivery**: every change that passes is ready to deploy with one click.
 - **Continuous deployment**: it is deployed automatically.
 
+```diagram
+title: A typical pipeline from push to production
+flow: right
+Push [user]: A commit or pull request.
+Test: Lint, type check, unit tests. Fails fast.
+Build: Builds the image and tags it with the commit SHA.
+Registry [db]: Stores the image. Scanned for vulnerabilities.
+Staging: Deployed automatically; smoke tests run.
+Production [hot]: Deployed with a canary or rolling update after approval.
+Push -> Test: on every push
+Test -> Build: if green
+Build -> Registry: push image
+Registry -> Staging: deploy
+Staging -> Production: promote the same image | Never rebuild for production: promote the exact image you tested.
+```
+
 ```yaml
 # .github/workflows/ci.yml
 name: ci
@@ -234,6 +276,22 @@ Fail fast: put the quickest checks first. Keep the pipeline under ten minutes, o
 Because two versions overlap during a rollout, changes must be **backward compatible**. A database change follows expand and contract: add the new column, deploy code that writes both, backfill, switch reads, and only later remove the old column.
 
 **GitOps** keeps the desired state of the cluster in a Git repository; a tool such as Argo CD applies whatever is merged. Every change is reviewed and reversible.
+
+> [!trend]
+> GitOps (Argo CD, Flux) is the common way to deploy to Kubernetes: the desired state lives in Git and a controller applies it. Supply-chain security is now expected: signed images (Sigstore cosign), SBOMs and provenance attestations ([SLSA](https://slsa.dev)). Many small teams skip Kubernetes entirely in favour of managed container platforms such as Cloud Run, AWS App Runner or Fly.io.
+
+```cards
+Q: Why copy requirements.txt and install before copying the code in a Dockerfile?
+A: Layer caching: dependencies rebuild only when requirements change, not on every code edit.
+Q: Image vs container?
+A: An image is the read-only template; a container is a running instance of it.
+Q: Deployment vs Service in Kubernetes?
+A: Deployment keeps N pods running and rolls out versions; Service gives them one stable address.
+Q: Liveness vs readiness probe?
+A: Liveness failing restarts the pod; readiness failing removes it from traffic until it recovers.
+Q: Canary deployment?
+A: Send a small share of traffic to the new version, watch metrics, then increase or roll back.
+```
 
 ## Check yourself
 

@@ -4,11 +4,17 @@ title: System design building blocks
 minutes: 70
 ---
 
+> [!goal]
+> You know the dozen building blocks every design is made of: what each one does, when to add it, and its main trade-off, so you can assemble a design from parts instead of from memory.
+
 Every large system is assembled from about a dozen standard parts. This lesson explains each one: what problem it solves, how it works inside, and where it is used. Learn them well and most designs become a matter of choosing and connecting.
 
 ## Load balancers
 
 A load balancer receives requests and spreads them across a pool of servers. It also stops sending traffic to servers that fail their **health check**, which is what turns several unreliable servers into one reliable service.
+
+> [!analogy]
+> A load balancer is the host at a busy restaurant: guests (requests) arrive at one door, and the host seats each at a table (server) with room, skips tables whose waiter is sick (failed health check), and can add tables without guests noticing.
 
 | Kind | Sees | Can do | Examples |
 | --- | --- | --- | --- |
@@ -79,6 +85,18 @@ Databases are harder to scale horizontally than app servers because they hold st
 
 A rate limiter caps how many requests a client may make in a period. It protects the service from abuse, bugs and overload, and keeps one noisy client from hurting everyone else. Rejected requests get HTTP 429 with a `Retry-After` header.
 
+````steps
+title: Token bucket: 10 tokens, refilled at 1 per second
+### The bucket starts full
+A client has 10 tokens. Each request takes one. A burst of 10 requests passes at once.
+### The 11th request is rejected
+The bucket is empty, so the server answers 429 Too Many Requests with a Retry-After header.
+### Tokens drip back
+Every second one token returns, up to the cap of 10. So the client can sustain 1 request per second on average.
+### Why it is popular
+Two numbers (capacity and refill rate) allow short bursts but cap the average, and the state per client is tiny: a count and a timestamp, which fits nicely in Redis.
+````
+
 ```sim
 token-bucket
 ```
@@ -136,6 +154,18 @@ In a real system with many app servers, the counters live in Redis so all server
 ## Consistent hashing
 
 You have N cache servers and need to decide which server holds each key. The obvious `hash(key) % N` breaks when N changes: almost every key maps to a different server, the whole cache misses at once, and the database is flooded.
+
+```diagram
+title: Consistent hashing: keys go to the next server clockwise on a ring
+flow: right
+Key user42 [user]: hash(user42) lands at position 130 on the ring of 0..359.
+Ring [hot]: Servers sit at hashed positions too: A at 90, B at 200, C at 300. Each key walks clockwise to the first server.
+Server B [db]: Owns positions 91..200, so it stores user42.
+New server D: Added at 150. Only keys between 91 and 150 move from B to D; every other key stays put.
+Key user42 -> Ring: hash the key
+Ring -> Server B: next server clockwise
+New server D --> Ring: joins at 150 | With plain hash mod N, adding one server moves almost every key. Here only about 1/N of them move.
+```
 
 **Consistent hashing** places servers and keys on a ring of hash values. A key belongs to the first server clockwise from it. Adding or removing a server only moves the keys in one arc of the ring, about 1/N of them.
 
@@ -234,6 +264,9 @@ print("decoded -> ms since epoch:", i >> 22, "machine:", (i >> 12) & 0x3FF, "seq
 
 A Bloom filter answers "have I seen this item?" using very little memory. It can say **definitely not** or **probably yes**. It never gives a false negative, and it has a small, tunable rate of false positives.
 
+> [!plain]
+> A Bloom filter answers "have I seen this before?" with **no** (certain) or **probably yes** (small chance of being wrong), using a few bits per item. Use it to skip expensive lookups: a crawler checking visited URLs, or a database skipping files that cannot contain a key.
+
 It is a bit array plus k hash functions. To add an item, set the k bits its hashes point at. To check, test those k bits: if any is 0 the item was never added.
 
 ```python run
@@ -328,6 +361,26 @@ Real engines add tokenisation, stemming ("running" matches "run"), relevance ran
 
 ## Putting the blocks together
 
+
+```diagram
+title: A typical web system, built from the blocks in this lesson
+flow: right
+User [user]: Browser or mobile app.
+CDN [ext]: Serves images, JS and video from a nearby edge.
+Load balancer: Spreads requests over healthy app servers; terminates TLS.
+App servers [hot]: Stateless. Rate limiting and auth happen here or in a gateway in front.
+Cache [queue]: Redis for hot reads and sessions.
+DB [db]: Primary plus read replicas.
+Queue [queue]: Slow work: emails, video processing, search indexing.
+Workers: Consume jobs, write results to the DB or object storage.
+User -> CDN: static files
+User -> Load balancer: API calls
+Load balancer -> App servers: route
+App servers -> Cache: read first
+App servers -> DB: on miss, and all writes
+App servers --> Queue: enqueue
+Queue --> Workers: process
+```
 | Need | Building block |
 | --- | --- |
 | More request capacity; survive a server failure | Load balancer and stateless servers |
@@ -341,6 +394,22 @@ Real engines add tokenisation, stemming ("running" matches "run"), relevance ran
 | Exactly one node does a job | Leader election or a distributed lock |
 | Large files | Object storage and presigned URLs |
 | Full-text queries | Search engine with an inverted index |
+
+> [!trend]
+> **UUIDv7** ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562), 2024) is now the default answer for IDs: time-ordered like Snowflake, so B-tree indexes stay compact, but needs no coordination, and PostgreSQL 18 generates it natively. API gateways are gaining **AI gateway** features: token-based rate limits, prompt caching and routing between model providers.
+
+```cards
+Q: L4 vs L7 load balancer?
+A: L4 routes by IP and port (fast, blind to HTTP). L7 reads HTTP, so it can route by path, header or cookie.
+Q: Token bucket in one sentence?
+A: Each client has a bucket refilled at a fixed rate; a request takes a token or is rejected.
+Q: Why consistent hashing instead of hash mod N?
+A: Adding or removing a server moves only about 1/N of the keys, not almost all of them.
+Q: A Bloom filter says "present". Is it?
+A: Probably. "Absent" is certain, "present" can be a false positive.
+Q: How do clients upload large files without passing through your servers?
+A: Presigned URLs straight to object storage.
+```
 
 ## Check yourself
 

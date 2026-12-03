@@ -4,6 +4,9 @@ title: Worked designs 3: video streaming, ride hailing, file sync, payments, tic
 minutes: 85
 ---
 
+> [!goal]
+> You can design video streaming, ride hailing, file sync, payments, ticket booking and an LLM chat product, each built around one hard problem: adaptive bitrate, geo search, chunk dedup, idempotent money movement, seat contention and token cost.
+
 The last six designs add media pipelines, geospatial search, money, and AI workloads. By the end you will have seen sixteen systems, and nearly any new question will be a recombination of parts you already know.
 
 ## 11. Video streaming (YouTube, Netflix)
@@ -19,17 +22,22 @@ One hour of 1080p video is roughly 3 to 5 GB before re-encoding. Each upload is 
 
 ### High-level design
 
-```
-UPLOAD
-client -> presigned URL -> object storage (raw) -> event -> transcoding pipeline (queue + workers)
-                                                           |-> split into segments
-                                                           |-> encode each at 240p ... 4K
-                                                           |-> thumbnails, captions
-                                                           -> object storage (encoded) -> CDN
-                                                           -> metadata DB: video ready
-
-WATCH
-client -> API: metadata + manifest URL -> CDN edge: manifest, then segments at the chosen bitrate
+```diagram
+title: Video streaming, upload and watch
+flow: right
+Creator [user]: Uploads through a presigned URL, straight to storage.
+Raw storage [db]: Object storage for the original file.
+Transcoder [queue]: Queue plus workers: split into segments, encode 240p to 4K, thumbnails, captions.
+Encoded storage [db]: Every segment at every bitrate, plus the manifest.
+CDN [ext]: Edge servers near viewers cache popular segments.
+Viewer [user]: Fetches the manifest, then segments at the bitrate the network allows.
+Metadata DB [db]: Title, owner, status. Marked ready when encoding ends.
+Creator -> Raw storage: upload
+Raw storage --> Transcoder: upload event
+Transcoder -> Encoded storage: segments
+Transcoder -> Metadata DB: ready
+Encoded storage -> CDN: origin
+Viewer -> CDN: manifest and segments | The player measures throughput and switches bitrate every few seconds.
 ```
 
 ### Deep dive: adaptive bitrate streaming
@@ -75,13 +83,24 @@ One million active drivers reporting every 4 seconds is 250,000 location writes 
 
 ### High-level design
 
-```
-driver app --(location every 4s, WebSocket)--> location service --> in-memory geo index (Redis GEO / cell -> drivers)
-rider app  --(request ride)--> ride service --> matching service: nearby drivers -> offer -> accept
-                                    |                                   |
-                               trips DB (strong consistency)      notification/push
-                                    |
-                              Kafka: trip events -> pricing, ETA, analytics, billing
+```diagram
+title: Ride hailing
+flow: right
+Driver app [user]: Sends its location every 4 seconds over a WebSocket.
+Location service: Updates the in-memory geo index.
+Geo index [queue]: Redis GEO or a cell-to-drivers map. Only the latest position matters.
+Rider app [user]: Requests a ride.
+Ride service [hot]: Creates the trip and asks matching for a driver.
+Matching: Finds nearby drivers, offers the trip, waits for one to accept.
+Trips DB [db]: Strongly consistent: one trip, one driver.
+Kafka [queue]: Trip events for pricing, ETA, billing and analytics.
+Driver app -> Location service: location
+Location service -> Geo index: update
+Rider app -> Ride service: request
+Ride service -> Matching: find driver
+Matching -> Geo index: nearby query
+Ride service -> Trips DB: save trip
+Ride service --> Kafka: trip events
 ```
 
 ### Deep dive: finding nearby drivers
@@ -210,12 +229,25 @@ print("chunks stored in total:", len(block_store), "| v1 restores correctly:", d
 
 ### High-level design
 
-```
-client -> payment API (idempotency key) -> payment service -> payments DB (state machine)
-                                               |-> ledger service (double-entry, append-only)
-                                               |-> payment provider (card network / UPI) ... webhooks back
-                                               |-> outbox -> Kafka -> notifications, order service
-reconciliation job (daily): our ledger  vs  provider settlement files
+```diagram
+title: Payment system
+flow: right
+Client [user]: Sends the payment with an idempotency key.
+Payment API: Returns the stored result if the key was seen before.
+Payment service [hot]: Moves the payment through its state machine.
+Payments DB [db]: The payment and its current state.
+Ledger [db]: Double-entry, append-only. Every movement is two rows that sum to zero.
+Provider [ext]: Card network or UPI. Answers later through webhooks.
+Outbox [queue]: Events written in the same transaction, relayed to Kafka.
+Reconciliation: A daily job comparing our ledger with the provider's settlement files.
+Client -> Payment API: pay
+Payment API -> Payment service: process
+Payment service -> Payments DB: state change
+Payment service -> Ledger: entries
+Payment service -> Provider: charge
+Provider --> Payment service: webhook
+Payment service --> Outbox: events
+Reconciliation --> Ledger: compare daily
 ```
 
 ### Deep dive: idempotency and the state machine
@@ -281,6 +313,18 @@ print("ledger balanced:", sum(l[1] for l in ledger) == sum(l[2] for l in ledger)
 ### The core problem
 
 Two users click the same seat at the same moment. Exactly one must get it.
+
+````steps
+title: Holding a seat without selling it twice
+### The user picks seat 14C
+The booking service runs a conditional update: set 14C to HELD for this user until now + 10 minutes, **only if** it is AVAILABLE. One row changes or none does.
+### A second user tries the same seat
+Their update matches zero rows, because 14C is no longer AVAILABLE. They see "seat taken" immediately. No lock is held across the payment.
+### Payment succeeds
+The seat moves from HELD to BOOKED, keyed by the hold ID, so a retried confirmation does nothing new.
+### Payment never comes back
+The hold expires. A sweeper (or the condition itself, checking the expiry time) makes 14C available again.
+````
 
 ```
 seats(show_id, seat_id, status: AVAILABLE | HELD | BOOKED, held_by, held_until, version)
@@ -351,15 +395,25 @@ print(db.execute("SELECT seat, status, held_by FROM seats").fetchall())
 
 ### High-level design
 
-```
-INGEST (offline)
-documents -> parse -> chunk -> embed -> vector index (+ keyword index) with metadata and permissions
-
-ANSWER (online)
-client <== SSE stream == API gateway (auth, rate limit by tokens) -> chat service
-   chat service: load history -> rewrite query -> retrieve (hybrid, permission filter) -> rerank
-               -> build prompt -> LLM gateway (routing, caching, retries, fallback) -> model
-               -> stream tokens to client; save messages; emit trace (tokens, cost, latency)
+```diagram
+title: LLM chat product with retrieval
+flow: right
+Documents [db]: Source files with permissions.
+Ingest [queue]: Parse, chunk, embed. Runs offline on a queue.
+Index [db]: Vector index plus keyword index, with metadata and permissions.
+Client [user]: Receives the answer as a token stream (SSE).
+Gateway: Auth and rate limiting by tokens, not just requests.
+Chat service [hot]: Loads history, rewrites the query, retrieves, reranks, builds the prompt.
+LLM gateway [ext]: Routing, caching, retries, fallback model, usage accounting.
+Traces [db]: Tokens, cost, latency and quality scores per answer.
+Documents --> Ingest: offline
+Ingest --> Index: chunks and vectors
+Client -> Gateway: question
+Gateway -> Chat service: route
+Chat service -> Index: hybrid search, permission filter
+Chat service -> LLM gateway: prompt
+LLM gateway --> Client: streamed tokens
+Chat service --> Traces: log every step
 ```
 
 ### Deep dives
@@ -397,6 +451,22 @@ The retrieval and model sides of this design are covered in depth in [RAG](#ai-r
 | Payments | Never double-charge | Idempotency, ledger, reconciliation |
 | Ticket booking | One seat, many buyers | Conditional update with expiring holds |
 | LLM product | Slow, costly, non-deterministic calls | Streaming, token budgets, gateway, evals |
+
+> [!trend]
+> Streaming is moving to **AV1** and its successors for 30-50% smaller files at the same quality, with hardware decoding now common in phones and TVs. Real-time payment rails (UPI in India, Pix in Brazil, FedNow in the US) make instant, irreversible transfers normal, which raises the bar for idempotency and fraud checks before money moves. LLM products now design around **prompt caching** and small-model routing, because tokens are the biggest variable cost.
+
+```cards
+Q: What is adaptive bitrate streaming?
+A: Video split into short segments at several bitrates; the player picks the bitrate per segment based on measured bandwidth.
+Q: How to find drivers near a rider fast?
+A: A geo index: geohash or H3 cells (or Redis GEO), query the rider's cell and its neighbours.
+Q: How does file sync avoid re-uploading unchanged data?
+A: Split files into chunks, hash each, upload only chunks whose hash the server does not have.
+Q: Why a double-entry ledger for payments?
+A: Every movement is two entries that sum to zero, so money cannot appear or vanish, and audits are possible.
+Q: Biggest cost driver in an LLM chat product, and two levers?
+A: Tokens. Route simple queries to small models and cache (prompt caching, answer caching).
+```
 
 ## Check yourself
 

@@ -14,6 +14,9 @@ Selection was checked in November 2026 against several independent 2026 course c
 - Use them alongside the matching lesson here, not instead of building.
 - Prefer official documentation for anything about a tool's current behaviour.
 
+> [!tip]
+> Pick **one** main resource per topic and finish it before adding another. Resource-hopping feels productive but is the most common way self-learners stall. This course is the spine; the lists below are for going deeper on whatever you find hardest.
+
 ## Programming and Python
 
 | Resource | What it is | Use it for |
@@ -109,6 +112,9 @@ Selection was checked in November 2026 against several independent 2026 course c
 
 ## LLMs, RAG and agents
 
+
+> [!trend]
+> This field changes monthly, so prefer primary sources that stay current: provider documentation and cookbooks, the [Model Context Protocol docs](https://modelcontextprotocol.io), and papers on [arXiv](https://arxiv.org/list/cs.CL/recent). Read release notes of the tools you use rather than secondhand summaries.
 | Resource | What it is | Use it for |
 | --- | --- | --- |
 | [Hugging Face Learn](https://huggingface.co/learn) | Free courses: the LLM Course, the Agents Course (with a free certificate), and an MCP course | The open-source model stack, agents and MCP |

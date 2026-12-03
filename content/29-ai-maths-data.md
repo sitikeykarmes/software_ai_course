@@ -4,6 +4,9 @@ title: Maths and data foundations for AI
 minutes: 65
 ---
 
+> [!goal]
+> You have the working maths for AI, vectors, dot products, gradients, probability and basic statistics, plus the Python data stack to load, explore and clean a dataset before any model sees it.
+
 Four areas of maths sit under all of machine learning: linear algebra, calculus, probability and statistics. You need them at a working level: enough to read a model's description and understand what it computes. Every example here runs in plain Python so you can see the mechanics; in real work NumPy does the same things thousands of times faster.
 
 ## Linear algebra
@@ -11,6 +14,9 @@ Four areas of maths sit under all of machine learning: linear algebra, calculus,
 ### Vectors
 
 A vector is a list of numbers. A row of a table is a vector of features. A sentence embedding is a vector of about a thousand numbers. An image is a very long vector of pixel values.
+
+> [!analogy]
+> A vector is a list of scores that describes something. A song could be [energy 0.9, acoustic 0.1, tempo 0.7]. Two songs whose arrows point the same way are similar; the **dot product** and **cosine similarity** measure exactly that, and they are how search engines and RAG find similar text.
 
 ```python run
 import math
@@ -78,6 +84,18 @@ Also know these words:
 - **Gradient descent** moves the parameters a small step in the opposite direction, to reduce the error, and repeats.
 - The **chain rule** gives the derivative of nested functions as a product of each one's derivative. Backpropagation is the chain rule applied through a network's layers.
 
+````steps
+title: Gradient descent, walking downhill in fog
+### You stand somewhere on a hill
+The height is the loss: how wrong the model is. You cannot see the valley, only the slope under your feet.
+### Feel the slope
+The **gradient** says which direction goes uphill fastest and how steep it is. Backpropagation computes it for millions of weights at once.
+### Step the other way
+Move each weight a little against its gradient: `w = w - learning_rate * gradient`. Too large a step and you overshoot; too small and you take forever.
+### Repeat until the ground is flat
+Each step lowers the loss a bit. When the gradient is near zero you are in a valley, hopefully a good one.
+````
+
 Fit a straight line to data by gradient descent, from scratch:
 
 ```python run
@@ -112,6 +130,9 @@ This loop (predict, measure the loss, compute gradients, step) is how every neur
 ### Bayes' rule
 
 Bayes' rule updates a belief when evidence arrives: P(A given B) = P(B given A) × P(A) ÷ P(B).
+
+> [!plain]
+> Bayes' rule updates a belief with evidence. A test that is 99% accurate for a disease 1 in 1,000 people have: a positive result still means only about a 9% chance you are ill, because the 1% false positives among 999 healthy people outnumber the one true case.
 
 ```python run
 def chance_defective_given_flagged(prevalence, sensitivity, false_positive_rate):
@@ -235,6 +256,22 @@ for region, amounts in groups.items():
 
 ## Exploratory data analysis, in order
 
+
+```diagram
+title: From raw data to something a model can learn from
+flow: right
+Raw data [db]: CSV, Parquet, database tables, logs.
+Load: pandas, Polars or DuckDB. Check types and row counts.
+Explore [hot]: Distributions, missing values, outliers, correlations with the target.
+Clean: Fix types, handle missing values, remove duplicates and impossible values.
+Features: Encode categories, scale numbers, build new columns from domain knowledge.
+Model: Only now. Split train and test before fitting any scaler or encoder.
+Raw data -> Load: read
+Load -> Explore: look first
+Explore -> Clean: decide fixes
+Clean -> Features: transform
+Features -> Model: train
+```
 1. Understand what each column means and where the data came from.
 2. Check size, types, missing values and duplicates.
 3. Look at each variable's distribution (histogram) and outliers (box plot).
@@ -262,6 +299,22 @@ For classical machine learning, good features usually matter more than the choic
 - **Spark**: distributed processing for data too large for one machine.
 - **Storage**: a **data lake** holds raw files in object storage, typically Parquet, a compressed columnar format. A **warehouse** holds modelled tables. A **lakehouse** (Delta Lake, Iceberg) combines them.
 - **Data quality**: schema checks, null and range checks, freshness alerts. Bad data flows downstream silently unless you test for it.
+
+> [!trend]
+> **Polars** ([pola.rs](https://pola.rs)) and **DuckDB** have become everyday alternatives to pandas for large data: columnar, multi-threaded and often 5-20x faster, all sharing the Apache Arrow memory format so data moves between them without copying. Tabular data stays the most common data in industry, and gradient-boosted trees remain the strong default for it.
+
+```cards
+Q: What does cosine similarity of 1, 0 and -1 mean?
+A: Same direction (very similar), unrelated (orthogonal), opposite.
+Q: What does the gradient tell you?
+A: The direction of steepest increase of the loss; step the opposite way to reduce it.
+Q: Mean or median for incomes?
+A: Median: a few huge values pull the mean far up.
+Q: A/B test gives p = 0.03. What does that mean?
+A: If there were truly no difference, a result this extreme would happen about 3% of the time.
+Q: Why split train and test before scaling features?
+A: Fitting the scaler on all data leaks test information into training.
+```
 
 ## Check yourself
 
