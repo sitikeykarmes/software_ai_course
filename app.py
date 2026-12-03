@@ -210,6 +210,30 @@ def load_track(course=None):
     return {"units": units, "lessons": lessons, "problems": problems}
 
 
+DIAGRAM_ARROW = re.compile(r"^(.+?)\s*(<->|-->|->)\s*(.+?)(?:\s*:\s*(.*))?$")
+DIAGRAM_KINDS = {"user", "db", "queue", "ext", "hot"}
+
+
+def check_diagram(lid, block, problems):
+    """The same rules as static/figures.js: boxes, arrows, an optional title and direction."""
+    arrows = 0
+    for line in block.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or re.match(r"(?i)(title|flow)\s*:", line):
+            if re.match(r"(?i)flow\s*:", line) and not re.match(r"(?i)flow\s*:\s*(right|down)\s*$", line):
+                problems.append("%s: diagram flow must be 'right' or 'down'" % lid)
+            continue
+        m = DIAGRAM_ARROW.match(line)
+        names = [m.group(1), m.group(3)] if m else [line.split(":", 1)[0]]
+        arrows += bool(m)
+        for name in names:
+            kind = re.search(r"\[(\w+)\]\s*$", name.strip())
+            if kind and kind.group(1).lower() not in DIAGRAM_KINDS:
+                problems.append("%s: unknown diagram box kind [%s]" % (lid, kind.group(1)))
+    if not arrows:
+        problems.append("%s: a diagram needs at least one arrow" % lid)
+
+
 def check_course(only=None):
     course = load_course()
     listed = [lid for m in course["modules"] for lid in m["lessons"]]
@@ -265,6 +289,15 @@ def check_course(only=None):
                         problems.append("%s: quiz answer index out of range" % lid)
             except (ValueError, KeyError, TypeError) as exc:
                 problems.append("%s: bad quiz block (%s)" % (lid, exc))
+        for block in re.findall(r"```diagram\n(.*?)\n```", md, re.S):
+            check_diagram(lid, block, problems)
+        for block in re.findall(r"```cards\n(.*?)\n```", md, re.S):
+            qs = len(re.findall(r"^\s*Q\s*:", block, re.M))
+            if not qs or qs != len(re.findall(r"^\s*A\s*:", block, re.M)):
+                problems.append("%s: cards need matching Q: and A: lines" % lid)
+        for block in re.findall(r"```steps\n(.*?)\n```", md, re.S):
+            if len(re.findall(r"^### ", block, re.M)) < 2:
+                problems.append("%s: a steps block needs at least two '### ' steps" % lid)
         for code in re.findall(r"```python run\n(.*?)\n```", md, re.S):
             runnable += 1
             result = run_code(code)
@@ -744,9 +777,12 @@ BUILD_LINKS = [
     ("index.html", 'href="/static/styles.css">', 'href="static/styles.css">\n<link rel="stylesheet" href="static/hosted.css">'),
     ("index.html", 'href="/python"', 'href="python.html"'),
     ("index.html", '<script src="/course.js"></script>', '<script src="course.js"></script>\n<script src="static/hosted.js"></script>'),
+    ("index.html", 'href="/static/glass.css"', 'href="static/glass.css"'),
     ("index.html", 'src="/static/sims.js"', 'src="static/sims.js"'),
+    ("index.html", 'src="/static/figures.js"', 'src="static/figures.js"'),
     ("index.html", 'src="/static/app.js"', 'src="static/app.js"'),
     ("python.html", 'href="/static/py.css">', 'href="static/py.css">\n<link rel="stylesheet" href="static/hosted.css">'),
+    ("python.html", 'href="/static/glass.css"', 'href="static/glass.css"'),
     ("python.html", 'href="/">Main course', 'href="index.html">Main course'),
     ("python.html", '<script src="/python.js"></script>', '<script src="python.js"></script>\n<script src="static/hosted.js"></script>'),
     ("python.html", 'src="/static/py.js"', 'src="static/py.js"'),

@@ -4,6 +4,24 @@ title: Databases: SQL, indexes, transactions, NoSQL
 minutes: 75
 ---
 
+> [!goal]
+> You can design tables for a real app, write the SQL you need daily, explain how an index makes a query fast, and choose between a relational database and a NoSQL store with a reason.
+
+> [!plain]
+> A database is a program whose only job is to keep your data safe and find it again quickly, even when thousands of users read and write at the same time and the power fails halfway through a write.
+
+```diagram
+title: What happens when your app runs one query
+App server [user]: Your backend code. It sends SQL text, for example SELECT * FROM orders WHERE customer_id = 1.
+App server -> Pool: borrow a connection | Opening a database connection costs a few milliseconds, so apps keep a small pool of open connections and reuse them.
+Pool -> Planner: SQL | The database parses the SQL, then the planner estimates the cost of every way to answer it and picks the cheapest. EXPLAIN shows you the plan it chose.
+Planner -> Index [hot]: use the index | With an index on customer_id the planner jumps straight to the matching rows, like the index at the back of a book.
+Index -> Table [db]: fetch rows | Only the pages that hold matching rows are read. Hot pages stay in RAM (the buffer cache), so repeated reads skip the disk.
+Planner --> Table: full scan | Without a useful index it must read every page of the table. Fine for 1,000 rows, a disaster for 100 million.
+Table -> App server: result rows
+WAL [db]: The write-ahead log. Every change is appended here first. After a crash the database replays it, which is how a committed transaction survives a power cut.
+App server --> WAL: writes land here first
+```
 Start every project on a relational database, PostgreSQL by default, unless you can name the specific reason another store fits better. Relational databases give you flexible queries and transactions, which are very hard to add later. Python ships with SQLite, a complete SQL database in one file, so every example here runs on your machine.
 
 ## The relational model
@@ -109,6 +127,23 @@ Window functions compute across related rows without collapsing them: `ROW_NUMBE
 ## Indexes
 
 Without an index the database reads every row to find matches (a full scan). An **index** is a separate sorted structure, usually a B-tree, that maps column values to row locations, so a lookup takes O(log n).
+
+> [!analogy]
+> A table without an index is a book without an index page: to find every mention of "Pune" you read all 600 pages. The index page lists "Pune: 12, 87, 301", so you jump straight there. Keeping that list up to date is the cost: every new page you write means updating the index too.
+
+````steps
+title: How a B-tree index finds user_id = 42 among 10 million rows
+### Start at the root
+The root page holds a few hundred separator keys, for example `1 … 25,000 … 50,000`. 42 is below 25,000, so follow the first pointer. One page read.
+### Walk down one level per read
+Each inner page narrows the range again: `1 … 100 … 200`. Because every page fans out to hundreds of children, 10 million keys need only **3 to 4 levels**. That is the O(log n) in practice.
+### Reach the leaf
+Leaf pages hold the actual keys in sorted order, each with the location of its row (in PostgreSQL a `ctid`, in SQLite the rowid). All the 42s sit next to each other.
+### Fetch the rows
+The database reads only the table pages that hold those rows. If the index already contains every column the query needs (a **covering index**), it skips this step entirely.
+### Compare with a full scan
+Without the index: read all ~80,000 pages of the table. With it: about 4 index pages plus a few table pages. Run the example above to see the same difference in milliseconds.
+````
 
 ```python run
 import sqlite3, time, random
@@ -260,6 +295,19 @@ Data flows from OLTP systems to an OLAP warehouse through ETL or ELT pipelines.
   {"q": "Why do `WHERE` filters and `HAVING` filters differ?", "options": ["They are identical", "`WHERE` filters rows before grouping; `HAVING` filters groups after aggregation", "`HAVING` is faster"], "answer": 1, "why": "Aggregates do not exist yet when `WHERE` runs."},
   {"q": "Why are parameterised queries essential?", "options": ["They are shorter", "The driver sends data separately from SQL, so input cannot change the query's structure", "They create indexes"], "answer": 1, "why": "That is the defence against SQL injection."}
 ]
+```
+
+```cards
+Q: Which normal form problem does storing the customer's city on every order create?
+A: The same fact is stored many times, so one copy can be updated and another forgotten. Store it once in `customers`.
+Q: A query is slow. What is the first thing you run?
+A: `EXPLAIN ANALYZE` (PostgreSQL) or `EXPLAIN QUERY PLAN` (SQLite), to see whether it scans the whole table.
+Q: Name the four ACID properties in one line each.
+A: Atomicity: all or nothing. Consistency: rules always hold. Isolation: concurrent transactions do not see each other's half-done work. Durability: committed means it survives a crash.
+Q: When would you pick a document database over PostgreSQL?
+A: When records really are self-contained documents with varying shape and you never need joins or multi-record transactions across them. PostgreSQL's JSONB often covers this anyway.
+Q: In what order should you scale a database?
+A: Fix queries and indexes, scale up, cache, read replicas, partition, and shard only as a last resort.
 ```
 
 ## Practice
