@@ -4,11 +4,17 @@ title: Binary search and sorting
 minutes: 60
 ---
 
+> [!goal]
+> You can write a correct binary search (including "first position where" variants), explain how the main sorting algorithms work and what they cost, and spot problems that become easy after sorting.
+
 Sorting puts data in order; binary search exploits that order to find things in O(log n). Together they are the most reused pair of ideas in computing, from database indexes to version control.
 
 ## Binary search
 
 To find a value in a sorted array, look at the middle. If the middle is too small, the answer can only be in the right half; if too big, the left half. Each step halves the remaining range, so a million items need about 20 steps.
+
+> [!plain]
+> Binary search is the guessing game "I am thinking of a number from 1 to 100": guess 50, hear "higher", guess 75, and so on. Seven guesses are always enough for 100 numbers, and 30 for a billion. It only works when the data is sorted, or more generally when the question has the form "every value before some point says no, every value after it says yes".
 
 ```sim
 binary-search
@@ -144,6 +150,14 @@ print(isqrt(17), isqrt(144), isqrt(10 ** 12))
 ## Sorting
 
 In real code you call `sorted()` or `.sort()`. You study the algorithms because each one teaches a technique, and because interviewers ask how they work and when each is appropriate.
+
+| Algorithm | Time | Extra memory | Stable | Remember it for |
+| --- | --- | --- | --- | --- |
+| Insertion sort | O(n²), O(n) if nearly sorted | O(1) | Yes | Small or almost-sorted input |
+| Merge sort | O(n log n) always | O(n) | Yes | Divide and conquer; sorting linked lists and huge files |
+| Quick sort | O(n log n) average, O(n²) worst | O(log n) | No | Partitioning; fastest in practice for arrays |
+| Heap sort | O(n log n) always | O(1) | No | A heap gives the next-smallest item in O(log n) |
+| Counting / radix | O(n + k) | O(n + k) | Yes | Small integer keys; beats the O(n log n) limit for comparisons |
 
 ```sim
 sorting
@@ -308,6 +322,22 @@ print(min_meeting_rooms([(0, 30), (5, 10), (15, 20), (10, 25)]))
 ```
 
 This sweep is how you would compute the peak number of concurrent users from session logs, or the peak number of machines running at once.
+
+> [!trend]
+> The sorts you actually call keep evolving. Python's `sorted()` is Timsort, a merge sort that finds runs that are already in order; since Python 3.11 it decides which runs to merge with the **Powersort** rule, which is provably close to optimal. Rust 1.81 (2024) switched its standard sorts to **driftsort** and **ipnsort**. Libraries pick hybrids because real data is rarely random: it is often partly sorted, and these algorithms exploit that.
+
+```cards
+Q: Your binary search loops forever. Most likely cause?
+A: The range does not shrink: for example `lo = mid` when `mid` can equal `lo`. Use `lo = mid + 1` or `hi = mid - 1` consistently.
+Q: What does "stable sort" mean and when does it matter?
+A: Equal items keep their original order. It matters when you sort by one key after another, for example by date, then by name.
+Q: Why is quicksort O(n²) in the worst case?
+A: If the pivot is always the smallest or largest item, each partition removes only one element. Random pivots make this very unlikely.
+Q: Find the smallest speed that lets you finish in time. Which technique?
+A: Binary search on the answer: speed values below some point fail and above it succeed.
+Q: Fastest comparison sort possible in the worst case?
+A: O(n log n). Counting and radix sort avoid the limit by not comparing items.
+```
 
 ## Check yourself
 

@@ -4,6 +4,9 @@ title: Trees, binary search trees, heaps and tries
 minutes: 70
 ---
 
+> [!goal]
+> You can traverse a tree in every order, solve tree problems with the "answer from the left and right subtrees" pattern, and use a binary search tree, a heap and a trie for the jobs each is built for.
+
 A tree stores data in a hierarchy: one root, each node with children, no cycles. Trees give O(log n) search, insert and delete when balanced, which is why file systems, databases, compilers and the HTML page you are reading are all trees.
 
 ## Vocabulary
@@ -134,6 +137,29 @@ print(lca(root, 6, 4).val, lca(root, 7, 8).val)
 
 A BST keeps an ordering rule at every node: everything in the left subtree is smaller, everything in the right subtree is larger. Searching is binary search on a tree: compare and go left or right.
 
+```diagram
+title: A binary search tree: smaller to the left, larger to the right
+flow: down
+50 [hot]: The root. Searching for 65: 65 > 50, so go right. Every step discards half the remaining tree when the tree is balanced.
+30: Everything under 30 is smaller than 50.
+70: Everything under 70 is larger than 50. 65 < 70, so go left.
+20
+40
+60: 65 > 60, so go right.
+80
+65: Found after 4 comparisons. A balanced tree with a million keys needs about 20.
+50 -> 30: smaller
+50 -> 70: larger
+30 -> 20
+30 -> 40
+70 -> 60
+70 -> 80
+60 -> 65
+```
+
+> [!warn]
+> Insert 1, 2, 3, 4, 5 in that order into a plain BST and every node goes right: it becomes a linked list and search becomes O(n). Self-balancing trees (red-black, AVL) and B-trees rotate or split nodes to stay shallow, which is why databases and language libraries use them instead.
+
 ```python run
 class TreeNode:
     def __init__(self, val):
@@ -179,6 +205,18 @@ Real use:
 ## Heaps and priority queues
 
 A heap is a binary tree where every parent is smaller than or equal to its children (a min-heap). The smallest item is always at the root. It is stored in a plain array: the children of index i are at 2i + 1 and 2i + 2.
+
+````steps
+title: Pushing 5 into the min-heap [3, 8, 10, 12, 9]
+### Append at the end
+The heap is stored as a list. The new item goes in the next free slot: `[3, 8, 10, 12, 9, 5]`. Index 5's parent is index (5 − 1) // 2 = 2, which holds 10.
+### Compare with the parent
+5 < 10, so the heap rule (parent ≤ child) is broken. Swap them: `[3, 8, 5, 12, 9, 10]`.
+### Keep sifting up
+Now 5 is at index 2, whose parent is index 0, holding 3. 3 ≤ 5, so the rule holds and we stop.
+### Cost
+At most one swap per level, and a heap with n items has about log₂ n levels, so push is O(log n). Popping the minimum works the other way: move the last item to the top and sift it down.
+````
 
 - Peek at the minimum: O(1).
 - Push or pop: O(log n), by swapping the item up or down the tree.
@@ -280,6 +318,9 @@ Real use: live p50 latency on a monitoring dashboard.
 
 A trie (prefix tree) stores strings character by character. Words that share a prefix share a path. Looking up a word of length L costs O(L) regardless of how many words are stored, and finding everything that starts with a prefix is direct.
 
+> [!why]
+> Search-box autocomplete, spell checkers and IP routing tables all need "every word that starts with this prefix", which a trie answers in time proportional to the prefix length, however many words are stored.
+
 ```python run
 class Trie:
     def __init__(self):
@@ -335,6 +376,22 @@ Real use: search-box autocomplete, spell checkers, IP routing tables (longest pr
 | Merkle tree | Whether two large datasets differ, by comparing hashes | Git, blockchains, replica repair in databases |
 | Abstract syntax tree | The structure of source code | Compilers, linters, code formatters |
 | DOM | The structure of a web page | Browsers |
+
+> [!trend]
+> Trees are behind most of the new storage in AI systems. Vector databases find "the most similar embeddings" with graph and tree indexes such as **HNSW** (layered graphs) and IVF partitions, and classic B-trees still sit under PostgreSQL and SQLite. When the [RAG lesson](#ai-rag) talks about approximate nearest-neighbour search, it is the same idea as a search tree: skip most of the data by following a structure.
+
+```cards
+Q: Which traversal of a BST visits the keys in sorted order?
+A: In-order: left subtree, node, right subtree.
+Q: Height of a balanced binary tree with n nodes?
+A: About log₂ n.
+Q: You need the 10 largest items from a stream of millions. Which structure and what size?
+A: A min-heap holding 10 items: push each item, pop the smallest when it grows past 10. O(n log 10).
+Q: What is the recursive pattern for most tree problems?
+A: Solve for the left and right subtrees, then combine with the current node. The base case is an empty tree.
+Q: Why is a trie better than a hash set for prefix search?
+A: A hash set can only answer exact matches; a trie walks down the prefix once and every word below that node matches.
+```
 
 ## Check yourself
 

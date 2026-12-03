@@ -93,9 +93,29 @@
     for (var k = 0; k < nL; k++) layers.push([]);
     N.forEach(function (n) { n.layer = layer[n.i]; n.back = false; layers[n.layer].push(n); });
     d.edges.forEach(function (e) { e.back = !!back[e.i]; });
-    // order inside each layer: average position of neighbours, a few sweeps
+    // order inside each layer: start from depth-first order (keeps trees in their natural left-to-right order),
+    // then try sweeps that move each box towards the average position of its neighbours; keep the best result
+    var seen = {}, rank = {}, r = 0;
+    function visit(n) { if (seen[n.i]) return; seen[n.i] = 1; rank[n.i] = r++; d.edges.forEach(function (e) { if (e.from === n && !e.back) visit(e.to); }); }
+    N.forEach(function (n) { if (!d.edges.some(function (e) { return e.to === n && !e.back && e.from !== n; })) visit(n); });
+    N.forEach(visit);
+    layers.forEach(function (l) { l.sort(function (a, b) { return rank[a.i] - rank[b.i]; }); });
     function pos(list) { var p = {}; list.forEach(function (n, j) { p[n.i] = j; }); return p; }
-    for (var sweep = 0; sweep < 6; sweep++) {
+    function crossings() {
+      var c = 0;
+      for (var L = 0; L < nL - 1; L++) {
+        var pa = pos(layers[L]), pb = pos(layers[L + 1]), es = [];
+        d.edges.forEach(function (e) {
+          if (e.from.i in pa && e.to.i in pb) es.push([pa[e.from.i], pb[e.to.i]]);
+          else if (e.to.i in pa && e.from.i in pb) es.push([pa[e.to.i], pb[e.from.i]]);
+        });
+        for (var x = 0; x < es.length; x++) for (var y = x + 1; y < es.length; y++)
+          if ((es[x][0] - es[y][0]) * (es[x][1] - es[y][1]) < 0) c++;
+      }
+      return c;
+    }
+    var best = layers.map(function (l) { return l.slice(); }), bestC = crossings();
+    for (var sweep = 0; sweep < 6 && bestC > 0; sweep++) {
       for (var L = 1; L < nL; L++) {
         var fromSide = sweep % 2 === 0, ref = layers[fromSide ? L - 1 : nL - L], cur = layers[fromSide ? L : nL - L - 1], rp = pos(ref);
         cur.forEach(function (n, j) {
@@ -106,9 +126,12 @@
           });
           n.bary = c ? s / c : j;
         });
-        cur.sort(function (a, b) { return a.bary - b.bary || a.i - b.i; });
+        cur.sort(function (a, b) { return a.bary - b.bary || rank[a.i] - rank[b.i]; });
       }
+      var c = crossings();
+      if (c < bestC) { bestC = c; best = layers.map(function (l) { return l.slice(); }); }
     }
+    layers = best;
     // sizes
     N.forEach(function (n) {
       n.w = Math.max(horiz ? 92 : 104, Math.ceil(textW(n.name, 13.5, 600)) + (n.kind === 'db' ? 30 : n.kind === 'queue' ? 40 : 30));
@@ -211,7 +234,7 @@
     var d = parseDiagram(box.getAttribute('data-src') || '');
     if (!d.nodes.length) { box.textContent = 'Empty diagram.'; return; }
     var avail = Math.max(280, (box.clientWidth || 700) - 34), L = layout(d), id = 'fg' + (uid++);
-    if (!d.flowSet && L.W > avail * 1.08) {   // too wide for the column: try top-to-bottom and keep whichever needs less shrinking
+    if ((!d.flowSet && L.W > avail * 1.08) || (d.flow === 'right' && L.W > avail * 1.3)) {   // too wide for the column: try top-to-bottom and keep whichever needs less shrinking
       d.flow = 'down';
       var Ld = layout(d);
       if (Ld.W <= avail * 1.08 || Ld.W < L.W * 0.8) L = Ld; else { d.flow = 'right'; L = layout(d); }

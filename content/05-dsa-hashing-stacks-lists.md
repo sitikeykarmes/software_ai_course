@@ -4,11 +4,31 @@ title: Hash tables, stacks, queues and linked lists
 minutes: 70
 ---
 
+> [!goal]
+> You can explain how a hash table finds a key in constant time, and choose between a hash map, set, stack, queue, deque and linked list for a problem, including building an LRU cache from two of them.
+
 These four structures are the working tools of everyday programming. A hash table trades memory for instant lookup; a stack and a queue control the order in which things are processed; a linked list makes insertion and removal cheap when you already hold the position.
 
 ## Hash tables
 
 A hash table stores key-value pairs in an array. A **hash function** turns the key into a number, and that number modulo the array size gives the slot. Lookup, insert and delete are O(1) on average because you go straight to the slot.
+
+```diagram
+title: How a hash table finds the value for "mango"
+flow: right
+Key [user]: "mango". Any hashable value: strings, numbers, tuples.
+Hash function [hot]: Turns the key into a big integer, always the same one for the same key. Python: hash("mango").
+Bucket index: hash % number_of_slots, for example 5. Computing it takes the same time whether the table holds 10 or 10 million items.
+Slot 5 [db]: Holds ("mango", 40). If two keys land in the same slot (a collision), the table probes or chains to the next candidate.
+Value: 40
+Key -> Hash function
+Hash function -> Bucket index: modulo table size
+Bucket index -> Slot 5: jump straight there
+Slot 5 -> Value: compare key, return value
+```
+
+> [!plain]
+> The trick is that the key itself tells you where to look. No searching, no sorting: compute, jump, check. When the table gets about two-thirds full it grows to roughly double the size and re-inserts everything, which is rare enough that each insert is still O(1) on average.
 
 Two keys can land in the same slot: a **collision**. Two standard fixes:
 
@@ -128,6 +148,9 @@ print(longest_consecutive([100, 4, 200, 1, 3, 2]))
 
 A stack is last in, first out (LIFO): you add and remove at the same end. In Python use a list: `append` to push, `pop` to pop, `stack[-1]` to peek. All O(1).
 
+> [!analogy]
+> A stack is a pile of plates: you put on and take off the top one. Your browser's Back button, Ctrl+Z, and the function calls in a running program all work this way.
+
 Real use: the call stack that tracks function calls, undo in editors, the browser back button, expression parsing, depth-first search.
 
 ### Matching brackets
@@ -213,6 +236,9 @@ print(s.minimum(), s.pop(), s.minimum())
 
 A queue is first in, first out (FIFO). Never use `list.pop(0)`, which is O(n). Use `collections.deque`, which is O(1) at both ends.
 
+> [!analogy]
+> A queue is the line at a ticket counter: first come, first served. Print jobs, messages waiting for a worker, and breadth-first search all use one.
+
 Real use: task queues, print spoolers, breadth-first search, message brokers such as RabbitMQ and Kafka, request buffers in web servers.
 
 ```python run
@@ -252,6 +278,20 @@ A **priority queue** serves the smallest or largest item first; it is built on a
 ## Linked lists
 
 A linked list is a chain of nodes; each node holds a value and a reference to the next node. There is no index arithmetic, so reaching item i is O(n). In exchange, inserting or removing a node is O(1) once you hold the node before it, with no shifting.
+
+````steps
+title: Reversing a linked list 1 → 2 → 3 with three pointers
+### Set up
+`prev = None`, `cur = 1`. The goal is to flip each arrow so it points backwards.
+### Save, flip, advance (node 1)
+Save `nxt = cur.next` (2) before you lose it. Point `1.next` at `prev` (None). Move: `prev = 1`, `cur = 2`.
+### Repeat for node 2
+Save `nxt = 3`. Point `2.next` at 1. Move: `prev = 2`, `cur = 3`.
+### Repeat for node 3
+Save `nxt = None`. Point `3.next` at 2. Move: `prev = 3`, `cur = None`.
+### Done
+`cur` is None, so stop. `prev` (3) is the new head: 3 → 2 → 1. One pass, O(n) time, O(1) extra memory.
+````
 
 | | Array | Linked list |
 | --- | --- | --- |
@@ -404,6 +444,22 @@ print(cache.get("b"), cache.get("c"))
 ```
 
 In everyday Python, `functools.lru_cache` and `collections.OrderedDict` give you this ready-made. Redis offers LRU eviction for the same reason. Interviewers ask you to build it because it combines two structures to get a guarantee neither has alone.
+
+> [!trend]
+> Hash tables are still being improved. Go 1.24 (2025) replaced its built-in map with a **Swiss table** design, which checks several slots at once with one CPU instruction; Rust's standard `HashMap` and Google's C++ Abseil tables already used the same idea ([Go blog](https://go.dev/blog/swisstable)). Python's `dict` keeps insertion order and stores entries compactly, which is why it is both fast and memory-efficient. You will not implement one at work, but interviewers like asking why lookups are O(1) on average and O(n) in the worst case.
+
+```cards
+Q: Average and worst-case lookup time in a hash table?
+A: O(1) on average; O(n) in the worst case, when many keys collide.
+Q: Which structure for "match the brackets in this expression"?
+A: A stack: push openers, pop and compare on each closer.
+Q: Why not use `list.pop(0)` as a queue?
+A: It shifts every remaining item, so it is O(n). Use `collections.deque.popleft()`, which is O(1).
+Q: What two structures make an LRU cache with O(1) get and put?
+A: A hash map from key to node, plus a doubly linked list ordered by recent use.
+Q: Can a list be a dictionary key in Python? Why?
+A: No. Keys must be hashable, and a list can change, which would change its hash.
+```
 
 ## Check yourself
 
