@@ -1,6 +1,6 @@
 # Software & AI Engineering Course
 
-A local, interactive learning site. 40 lessons from Python and data structures through system design to LLMs, RAG and agents, with runnable code, quizzes, simulators and progress tracking.
+A local, interactive learning site. 44 lessons from Python and data structures through system design to LLMs, RAG and agents, with runnable code, quizzes, simulators and progress tracking.
 
 It needs **only Python 3.8 or newer**. There is nothing to install: no pip packages, no Node.js, no database.
 

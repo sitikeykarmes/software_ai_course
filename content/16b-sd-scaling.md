@@ -1,6 +1,6 @@
 ---
 id: sd-scaling
-title: "From one server to millions of users, step by step"
+title: From one server to millions of users, step by step
 minutes: 50
 ---
 

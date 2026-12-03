@@ -16,7 +16,7 @@ Software and AI engineering interviews test a known set of things in a known set
 | Online assessment / coding | Two or three DSA problems under time pressure | 150 to 250 problems by pattern, from the [DSA module](#dsa-complexity-arrays) |
 | Computer science fundamentals | Operating systems, databases, networking, object-oriented design | [OS](#cs-os-concurrency), [Networking](#cs-networking), [Databases](#be-databases) |
 | Low-level design | Design the classes for a parking lot, an expense splitter, a rate limiter | [Low-level design](#sd-lld) |
-| High-level system design | Design a URL shortener, a chat system, a feed. More weight for experienced hires | The whole [System design module](#sd-method) |
+| High-level system design | Design a URL shortener, a chat system, a feed. More weight for experienced hires | The whole [System design module](#sd-intro) |
 | Project deep-dive | Why this database? What broke? How would it scale? What did you measure? | Know every decision and number in your projects |
 | AI engineering rounds | Design a RAG system or an agent; how to evaluate it; reducing hallucination, cost, latency | The [AI module](#ai-llm-apis) from LLM APIs onward |
 | Machine learning rounds | Bias and variance, metrics, leakage, a modelling case study | [Classical ML](#ai-classical-ml), [Deep learning](#ai-deep-learning) |

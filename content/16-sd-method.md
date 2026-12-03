@@ -1,53 +1,53 @@
 ---
 id: sd-method
-title: System design: the method, requirements and estimation
+title: How to approach any design: the six-step method and estimation
 minutes: 55
 ---
+
+> [!level]
+> **Stage 3 of 3: Designing systems.** Lesson 7 of 12 in System design. You now know the parts; this lesson gives you a repeatable routine for combining them, the same routine used in design documents and in interviews.
+
+> [!prereq]
+> Lessons 1 to 6 of this module. The method uses every building block by name.
 
 > [!goal]
 > You can run a 45-minute system design interview yourself: pin down requirements, estimate load, sketch an API and data model, draw a design that grows from one server, and defend each trade-off.
 
 System design is deciding which components a system needs, how they talk, where data lives, and what happens when load grows or something fails. There is no single correct answer, only trade-offs you can justify. This lesson gives you a repeatable method; the lessons after it supply the building blocks and fourteen fully worked designs.
 
-## Start from one server and grow
+## Recap: designs grow one problem at a time
 
-The clearest way to understand architecture is to watch one system grow and see which problem each component solves.
+In **From one server to millions** you saw a system grow through eight stages, each adding one part for one measured problem. The method below is how you decide **which stage a new system needs** and justify every part you draw:
 
-````steps
-title: How a design grows, one bottleneck at a time
-### One box
-Web server, app and database on a single machine. Perfect for the first thousand users, and simple to reason about.
-### Split the database out
-The database gets its own machine with more memory and disk, so a traffic spike in the app does not starve queries.
-### Many app servers behind a load balancer
-Keep app servers **stateless** (sessions in Redis or a token) so any server can serve any request, and add more when CPU runs hot.
-### Cache and read replicas
-Most traffic is reads. A cache absorbs the hot keys, replicas take the rest, and the primary handles writes.
-### Queues, CDN, sharding
-Slow work moves to queues and workers, static files to a CDN, and only when one primary cannot take the writes do you shard. Each step is added because a number said so, not by default.
-````
+- Start from the simplest design that meets the requirements, usually stage 2 or 3.
+- Use the estimates (step 2) to find which part will break first.
+- Add only the parts that fix that, and say what each one costs.
 
-| Stage | Users | What breaks | What you add |
-| --- | --- | --- | --- |
-| 1 | Hundreds | Nothing. One machine runs the app and the database | Nothing; keep it simple |
-| 2 | Thousands | App and database fight for CPU and memory | Move the database to its own server |
-| 3 | Tens of thousands | One app server is a bottleneck and a single point of failure | Several stateless app servers behind a **load balancer** |
-| 4 | Hundreds of thousands | The database is overloaded with reads | **Read replicas** and a **cache** (Redis) |
-| 5 | Millions | Static files and distant users are slow | A **CDN**; object storage for uploads |
-| 6 | Millions | Slow tasks delay responses; spikes cause failures | **Message queue** and background workers |
-| 7 | Tens of millions | One database cannot hold the writes or the data | **Partitioning and sharding**; specialised stores (search, analytics) |
-| 8 | Hundreds of millions | One team and one codebase cannot move fast; one region is not enough | **Services** owned by teams; **multiple regions** |
-
-At each stage you add only what the current bottleneck demands. Adding stage 7 machinery to a stage 2 product is the most common design mistake; it is called over-engineering.
-
-Two requirements make stage 3 possible:
-
-- **Stateless app servers**. Anything a request needs (session, uploaded file, cart) lives in a shared store, so any server can handle any request and servers can be added or removed freely.
-- **Health checks**. The load balancer must know which servers are alive.
+> [!think]
+> A company asks you to design an internal tool for 300 employees. Which stage would you start from, and which numbers would make you add a cache? (Stage 2: one app, a managed database with backups, maybe two app servers for deploys without downtime. You add a cache only if measured read load or latency demands it, which at 300 users is unlikely.)
 
 ## The six-step method
 
 Use the same steps for every design, in interviews and in real work.
+
+```diagram
+title: The six steps, with the time each gets in a 45-minute interview
+flow: right
+Requirements [user]: 5 minutes. What must it do, for how many users, how fast, how available?
+Estimation: 5 minutes. Requests per second, storage, bandwidth. Finds the bottleneck.
+API: 5 minutes. The main endpoints with inputs and outputs.
+Data model [db]: 5 minutes. Entities, keys, which database and why.
+High-level design [hot]: 10 minutes. Boxes and arrows for the main flows.
+Deep dives: 15 minutes. The hardest parts, failures, scaling and trade-offs.
+Requirements -> Estimation: scope
+Estimation -> API: numbers
+API -> Data model: shapes
+Data model -> High-level design: parts
+High-level design -> Deep dives: details
+```
+
+> [!industry]
+> A design document at work follows the same order, written instead of spoken: context and requirements, estimates, API, data model, the design with a diagram, then risks, alternatives and rollout. The difference is time: an interview gives you 45 minutes, a real design doc takes days and is reviewed by several people.
 
 > [!interview]
 > Interviewers grade the conversation more than the final picture. Say your assumptions out loud, write the numbers down, and when you choose something, name what you gave up ("I pick eventual consistency for the feed because a few seconds' delay is fine and it lets reads scale").

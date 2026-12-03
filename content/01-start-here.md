@@ -14,7 +14,7 @@ DSA: Data structures and algorithms. A little every day until you are hired.
 CS fundamentals: How the operating system and the network run your program.
 Backend: APIs, auth, databases, caches and queues. Build one real service while you read.
 Shipping: Linux, Git, Docker, CI/CD, cloud and testing. Deploy that service.
-System design: The method and the building blocks of large systems.
+System design: From zero to advanced in three stages: foundations, building blocks, then designing real systems the way the industry does.
 AI and ML: Maths, classical ML, deep learning, LLMs, RAG, agents, evals.
 Projects and interviews: Turn what you built into a portfolio and pass the interviews.
 Python -> DSA
@@ -97,7 +97,7 @@ An AI engineer is a software engineer who also knows models. Job descriptions fo
 2. **Data structures and algorithms**. Study a little every day from now until you are hired; it is the entry test for most software roles.
 3. **Computer science fundamentals**, then **Backend engineering**. Build one real service by hand while you read these.
 4. **Shipping and running software**. Put that service in Docker, test it, deploy it.
-5. **System design**. This module is long and is where engineers are separated from coders.
+5. **System design**. Twelve lessons in three stages. Start with the two foundation lessons even if you know some backend: everything after them builds on their picture of how systems grow. This is where engineers are separated from coders.
 6. **AI and machine learning**. Start the maths and classical ML lessons early and slowly, an hour or two a week, because they take time to settle.
 7. **Projects, interviews and resources** at the end, and whenever you need to plan.
 

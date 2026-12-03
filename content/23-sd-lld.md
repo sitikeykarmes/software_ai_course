@@ -4,6 +4,12 @@ title: Low-level design: SOLID, design patterns and worked class designs
 minutes: 65
 ---
 
+> [!level]
+> **Stage 3 of 3: Designing systems.** Lesson 12 of 12 in System design. Everything before this was high-level design (machines and services). This lesson zooms into **one service**: its classes and interfaces.
+
+> [!prereq]
+> Python classes, dataclasses and Protocols from **Python in depth, part 2**.
+
 > [!goal]
 > You can turn a small spec (parking lot, expense sharing, cache) into clean classes, apply SOLID where it helps, recognise the common design patterns, and explain each choice in an LLD interview.
 
@@ -115,6 +121,9 @@ print("a test can inspect:", fake.sent)
 ## Design patterns worth knowing
 
 A pattern is a named solution to a recurring design problem. Know these well; recognise the rest.
+
+> [!industry]
+> LLD rounds are common for junior and mid-level roles (especially in India: parking lot, Splitwise, elevator, BookMyShow-style questions). At work the same skills appear in code review: small classes with one job, interfaces at the boundaries (payment providers, notifiers, storage), and dependency injection so code can be tested with fakes.
 
 | Pattern | Problem it solves | Everyday example |
 | --- | --- | --- |

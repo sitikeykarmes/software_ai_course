@@ -1,6 +1,6 @@
 ---
 id: sd-intro
-title: "System design from zero: what it is and how the industry uses it"
+title: System design from zero: what it is and how the industry uses it
 minutes: 40
 ---
 

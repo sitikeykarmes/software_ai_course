@@ -4,6 +4,23 @@ title: Worked designs 1: URL shortener, rate limiter, key-value store, notificat
 minutes: 80
 ---
 
+> [!level]
+> **Stage 3 of 3: Designing systems.** Lesson 8 of 12 in System design. Level: Intermediate.
+
+> [!prereq]
+> Read **How to approach any design** first: every case follows its six steps.
+
+> [!tip]
+> **How to read a case study.** Do not just read it. For each one: (1) read the requirements, (2) close the page and sketch your own design for 5 to 10 minutes using the six-step method, (3) then read the worked design and compare. The gaps you find are exactly what to study next. Each case starts with a **Try first** prompt to help.
+
+| Case | Level | The core problem |
+| --- | --- | --- |
+| 1. URL shortener | Beginner | Unique short codes and a read-heavy redirect path |
+| 2. Distributed rate limiter | Intermediate | Counting requests atomically across many servers |
+| 3. Key-value store | Advanced | Partitioning, replication and conflicts without a leader |
+| 4. Notification system | Intermediate | Fan-out to many channels with priorities and retries |
+| 5. Job scheduler | Intermediate | Running each job exactly once even when workers die |
+
 > [!goal]
 > You can design five classic systems end to end, URL shortener, rate limiter, key-value store, notifications and job scheduler, and reuse their core tricks (ID generation, atomic counters, quorums, fan-out by channel, leases) elsewhere.
 
@@ -11,6 +28,12 @@ Each design below follows the six steps from [the method lesson](#sd-method): re
 
 ## 1. URL shortener (bit.ly)
 
+
+> [!think]
+> **Try first:** How would you turn a long URL into a 7-character code that never collides, and what happens on the redirect path, which runs 100 times more often than creation?
+
+> [!industry]
+> Link shorteners are everywhere: Bitly for marketing links, `t.co`, which wraps every link posted on X (Twitter), and the links inside QR codes. It is a favourite interview question because it touches ID generation, caching, a read-heavy workload and analytics in one small system.
 ### Requirements
 
 - **Functional**: create a short link for a long URL; redirect a short link to the original; optional custom alias and expiry.
@@ -123,6 +146,12 @@ To make codes unguessable, shuffle the alphabet or run the counter through a rev
 
 ## 2. Distributed rate limiter
 
+
+> [!think]
+> **Try first:** Twenty API servers must together allow at most 100 requests per minute per customer. Where is the counter kept, and how do two servers avoid both letting request 101 through?
+
+> [!industry]
+> Public APIs such as GitHub and Stripe enforce limits and return headers such as `X-RateLimit-Remaining`; Stripe has written publicly about using token buckets in Redis. Most companies get limits from their API gateway and build custom ones only for business rules, such as "5 OTP messages per phone number per hour".
 ### Requirements
 
 - **Functional**: limit each client to N requests per time window per API; return 429 with `Retry-After` when exceeded; rules configurable per endpoint and plan.
@@ -194,6 +223,12 @@ print("50 requests through 5 gateways -> allowed:", sum(results), "rejected:", r
 
 ## 3. Distributed key-value store (Dynamo style)
 
+
+> [!think]
+> **Try first:** How would you spread a billion keys over 100 machines so that any machine can die without losing data or stopping writes?
+
+> [!industry]
+> Amazon's Dynamo paper (2007) described the shopping-cart store behind amazon.com, and its ideas (consistent hashing, quorums, vector clocks, hinted handoff) shaped Cassandra, Riak and DynamoDB. You will rarely build one, but you will choose and tune one, and these mechanics explain their settings.
 ### Requirements
 
 - **Functional**: `put(key, value)`, `get(key)`; values up to a few hundred KB.
@@ -265,6 +300,12 @@ Two clients update the same key on different sides of a partition. With **last w
 
 ## 4. Notification system
 
+
+> [!think]
+> **Try first:** One service wants to send a password reset, another a marketing push to 5 million users. How do you stop the second from delaying the first?
+
+> [!industry]
+> Large apps run one shared notification platform, so product teams call a single API instead of each integrating push (APNs, FCM), SMS and email providers. The platform owns user preferences, quiet hours, deduplication and delivery tracking.
 ### Requirements
 
 - **Functional**: send push notifications, SMS and email; triggered by services or scheduled; user preferences and opt-outs; templates.
@@ -306,6 +347,12 @@ Email workers --> Status store: status
 
 ## 5. Distributed job scheduler
 
+
+> [!think]
+> **Try first:** A job must run at 09:00 every day exactly once, on a cluster where any machine may crash at 08:59:59. How?
+
+> [!industry]
+> Teams usually use an existing scheduler: Kubernetes CronJobs, Apache Airflow for data pipelines, cloud schedulers, or durable workflow engines such as Temporal. Their designs all rely on leases, retries and idempotent jobs, the ideas in this case.
 ### Requirements
 
 - **Functional**: run a job at a given time or on a cron schedule; retries; job history.

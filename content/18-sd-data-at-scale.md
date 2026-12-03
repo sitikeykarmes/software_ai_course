@@ -4,6 +4,12 @@ title: Data at scale: replication, sharding, CAP and consensus
 minutes: 65
 ---
 
+> [!level]
+> **Stage 2 of 3: Building blocks.** Lesson 5 of 12 in System design. This is the most conceptual lesson of the module; take it in two sittings if you need to (replication and sharding first, then CAP, consistency and consensus).
+
+> [!prereq]
+> You should be comfortable with stages 5 to 7 of **From one server to millions** (replicas, sharding, regions) and with database basics from **Databases: SQL, indexes, transactions**.
+
 > [!goal]
 > You can explain replication, sharding, quorums and the CAP trade-off in plain words, pick a shard key, and say what breaks (stale reads, cross-shard queries, split brain) and how real systems cope.
 
@@ -37,6 +43,9 @@ App -> Replica 1: reads
 ### Replication lag and what it breaks
 
 A follower may be milliseconds or seconds behind. If you read from it right after writing, you may not see your own change.
+
+> [!think]
+> You post a comment and reload the page. The read goes to a replica 300 ms behind. What do you see, and how would you fix it for **your own** comments only? (You may not see your comment. Read-your-own-writes: for a few seconds after a user writes, send that user's reads to the primary, or remember the write's position and wait until the replica has caught up to it.)
 
 ```python run
 class Primary:
@@ -113,6 +122,9 @@ Tuning: `W=N, R=1` gives fast reads and slow, fragile writes; `W=1, R=N` the opp
 
 When data or write volume outgrows one machine, split the data so each machine holds a part. Inside one database this is **partitioning**; across separate database servers it is usually called **sharding**.
 
+> [!industry]
+> Few teams shard by hand any more. Instagram famously sharded PostgreSQL by user ID; today many companies pick databases that shard for them (DynamoDB, Cassandra, MongoDB, Vitess for MySQL as used at YouTube and Slack, CockroachDB, Spanner) and spend their design effort on the **partition key**, because a bad key creates hot partitions no matter which database you use.
+
 | Strategy | How keys are assigned | Good | Bad |
 | --- | --- | --- | --- |
 | Range | By key range: A–F, G–M, …; or by month | Efficient range scans | Hot spots when writes cluster (all of today's data hits one shard) |
@@ -164,6 +176,9 @@ Because of all this, exhaust the alternatives first: indexes, caching, read repl
 ## The CAP theorem
 
 In a distributed data store, when the network splits and some nodes cannot reach others (a **partition**), you must choose:
+
+> [!industry]
+> In practice teams choose **per feature**, not per company: a bank's balance and an airline's seat map need consistency (refuse or wait during a network split), while a social feed, a product catalogue or a "people online" list stay available and catch up later. Cloud databases let you pick per request, for example DynamoDB's strongly consistent vs eventually consistent reads.
 
 > [!plain]
 > During a **network partition**, a distributed database must choose: refuse some requests until the nodes can talk again (**consistency**), or keep answering and risk returning stale data (**availability**). When there is no partition, the everyday trade-off is between consistency and **latency** (the PACELC extension).
